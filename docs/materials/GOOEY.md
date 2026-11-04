@@ -12,6 +12,14 @@ It was an engineering comparison (geometric vs filter), not a material. The liqu
 
 Bars are **lit liquid standing in a pool**. Values, selection and attention move the liquid; the value edge and labels stay sharp on top.
 
+## Owner review, 2026-11-04
+
+- **No value line on top:** the readout and tooltip state the value.
+- **Jelly body:** a core glowing toward the light, a deeper rim and slight translucency, so goo reads as liquid in a still frame and not as solid with round corners.
+- **Merge only while moving.**
+
+The layer list below is the original design. The jelly filter replaced the rim-light-only face, and there is no crisp layer.
+
 ## Layers (bottom to top)
 
 1. **Edge layer (goo):** the same shapes shifted down by the depth and filled one step darker. This is algorecall's front edge, which gives the liquid thickness.
@@ -42,7 +50,8 @@ Bars are **lit liquid standing in a pool**. Values, selection and attention move
 - **Forbidden:** recolouring both bars in place; an arrow.
 
 ### Bend: attention
-- **Verb and object:** the pointer or focus is on a bar, which swells and draws its neighbours in.
+*Revised 2026-11-04 after owner review: neighbours make room instead of leaning in, and there are no feet bridges, because welding at rest looked ugly.*
+- **Verb and object:** the pointer or focus is on a bar, which swells and pushes its neighbours aside.
 - **Invariant:** values and edges don't move; only the body's width and the feet change.
 - **Causal parts:**
   - The hovered bar widens by a few px.
@@ -53,6 +62,7 @@ Bars are **lit liquid standing in a pool**. Values, selection and attention move
 - **Forbidden:** a glow, a scale on the whole bar, dimming by opacity.
 
 ### Merge: the pool
+*Revised 2026-11-04 after owner review: merge happens only in motion. At rest the bars stand apart as drops.*
 - **Verb and object:** the bars stand in one liquid pool along the baseline.
 - **Invariant:** the baseline is where zero sits, and the pool never rises above it by more than its fixed depth.
 - **Causal parts:**

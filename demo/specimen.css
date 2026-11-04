@@ -1,0 +1,91 @@
+:root {
+  --page-ground: #f3efe6;
+  --page-ink: #1b1a17;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page-ground: #121110;
+    --page-ink: #ece6da;
+  }
+}
+body {
+  margin: 0;
+  background: var(--page-ground);
+  color: var(--page-ink);
+  font: 14px/1.5 ui-sans-serif, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.page {
+  max-width: 880px;
+  padding: 48px 16px 96px;
+  margin: 0 auto;
+}
+.defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+h1 {
+  font-size: var(--dc-text-title);
+  font-weight: 600;
+  margin: 0 0 4px;
+}
+h2 {
+  font: 500 var(--dc-text-label) / 1 var(--dc-font-num);
+  letter-spacing: 0.04em;
+  margin: 0 0 6px;
+}
+header p,
+section > p {
+  color: var(--dc-label);
+  margin: 0 0 var(--dc-space-5);
+  max-width: 60ch;
+}
+section {
+  padding-top: var(--dc-space-6);
+  margin-top: var(--dc-space-6);
+  border-top: 1px solid var(--dc-rule);
+}
+.specimen {
+  margin: 0 0 var(--dc-space-5);
+  overflow-x: auto;
+}
+.specimen svg {
+  display: block;
+}
+figcaption {
+  margin-top: var(--dc-space-3);
+  color: var(--dc-label);
+  font-size: var(--dc-text-tick);
+}
+.num {
+  font-family: var(--dc-font-num);
+  font-variant-numeric: tabular-nums;
+}
+.actions {
+  display: flex;
+  gap: var(--dc-space-2);
+  margin-bottom: var(--dc-space-5);
+}
+/* Retro push button: hard 1-cell shadow, presses down by exactly that cell. */
+button {
+  font: 500 var(--dc-text-label) / 1 var(--dc-font-num);
+  color: inherit;
+  background: var(--page-ground);
+  border: 1px solid currentColor;
+  padding: 6px 10px;
+  box-shadow: var(--dc-pitch) var(--dc-pitch) 0 currentColor;
+  cursor: pointer;
+}
+button:hover {
+  background: var(--dc-grid);
+}
+button:active {
+  transform: translate(var(--dc-pitch), var(--dc-pitch));
+  box-shadow: none;
+}
+button:focus-visible {
+  outline: 1px dashed currentColor;
+  outline-offset: 3px;
+}

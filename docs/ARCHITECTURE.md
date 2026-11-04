@@ -20,50 +20,45 @@ data ──▶ scales ──▶ geometry ──▶ material ──▶ SVG
 
 | Layer | Owns | Never does | Size target |
 | --- | --- | --- | --- |
-| **Scales** | band, linear, time, ticks, nice domains, stacking | rendering, React | ~2 KB, no d3 |
+| **Scales** | band, linear, ticks, nice domains, stacking; time scale is its own entry | rendering, React | ~2 KB, no d3 |
 | **Geometry** | chart type → plain `Mark[]`: `{id, kind, shape, value, datum, series, edge}` | colour, motion, DOM | pure functions |
-| **Material** | paints a mark from its shape and state; owns its defs (patterns, filters) and its **motion personality** | layout, hit testing, chrome | one file each |
+| **Material** | paints marks from shape, state and its own per-mark memory; group effects; defs; **motion personality**; chrome feel | layout, hit testing | ≤ 2 KB gzip each |
 | **Behaviour** | interaction state (active, selected, keyboard), hit testing against geometry (no per-mark DOM listeners), one animation loop per chart | paint | shared |
 | **Chrome** | axes, grid, legend, tooltip, guide lines, annotations, loading/empty/error | mark paint | shared, themed by tokens |
 | **Theme** | palette (5-stop dither-family ramps) → roles: shadow, body, light, highlight, signal; type; chrome style | — | tokens |
 
-## The material contract
+## The material contract (revised after review)
+
+Adopted from `docs/reviews/ARCHITECTURE-REVIEW-FABLE.md` §1–2. A material is a paint function **plus** per-mark memory, group effects and chrome feel. Shared types never name one material's concepts.
 
 ```ts
-interface Material {
+interface Material<M = unknown> {
   name: string;
-  /** Once per chart: patterns, filters, gradients. */
-  defs(ctx: PaintContext): ReactNode;
-  /** One mark's body. Pure: same mark + state → same nodes. */
-  paint(mark: Mark, state: MarkState, ctx: PaintContext): ReactNode;
-  /** Optional: snap geometry before paint (pixel snaps to blocks). */
-  snap?(mark: Mark, ctx: PaintContext): Mark;
-  /** How this material moves: its personality. */
-  motion: {
-    travel: SpringConfig | 'stepped';    // geometry on data change
-    arrive?: (progress: number) => Tone; // what freshly revealed area looks like
-    emphasis: (glow: number) => Emphasis; // how hover lifts this material
-  };
+  shapes: ReadonlySet<ShapeKind>;      // column | area | stroke | sector | point | cell | ribbon; others fall back to solid
+  defs?(key: DefsKey): ReactNode;      // keyed by (material, palette, pitch); hoisted to one page-level provider
+  init?(mark: Mark): M;                // per-mark memory (dither: when each row was revealed)
+  step?(mark: Mark, prev: Mark | null, memory: M, tick: number): M | null; // null = at rest
+  paint(mark: Mark, state: MarkState, memory: M, ctx: PaintContext): ReactNode;
+  paintGroup?(group: Mark[], nodes: ReactNode, ctx: PaintContext): ReactNode; // gooey bridges, series glow
+  body?(mark: Mark): Shape;            // pixel snaps the body only; the value edge is never snapped
+  motion: MotionPersonality;           // travel spring, payoffs, and the reduced variant of each
+  chrome?: Partial<ChromeTokens>;      // radius, shadow, guide style: personality crosses the mark boundary
+  forcedColors?(mark: Mark, state: MarkState): ReactNode;
 }
 ```
 
-`MarkState` is shared vocabulary: `{active, selected, dimmed, glow 0..1, reveal 0..1}`. Each material decides what those *look* like. The meaning stays the same everywhere.
-
-## Materials and their personalities
-
-| Material | Paint | Personality (the delight) | Hard part |
-| --- | --- | --- | --- |
-| **Dither** | Bayer light field, lit cap, shadow side | revealed cells fill in, afterglow trail, stepped counter | none; this is the prototype |
-| **Pixel** | geometry snapped to chunky blocks (4–8px), flat tones per block | heights step block by block like a sprite; hover pops one block up | snapping without losing value accuracy: the exact value goes in the tooltip and edge |
-| **Solid** | flat fill with a crisp cap, the baseline material | plain springs; the reference for performance | none |
-| **Gooey** | SVG blur-threshold metaball filter per series | viscous spring with overshoot; neighbours bridge while moving and separate at rest | filter cost: one filter per series, disabled under reduced motion and for large data |
-
-Adding a material costs **one file plus its motion personality**, and no chart changes. That's the answer to "how complex": moderate once, cheap after that.
+- **Pipeline:** target `Mark[]` → behaviour interpolates geometry with `material.motion.travel` → `body` → `paint` → `paintGroup`. The library owns the spring; `motion` is not a dependency.
+- **`MarkState` is meaning only:** `{active, focused, pressed, selected, disabled, dimmed, entering, exiting, ghost, loading}`. Glow and reveal are material memory.
+- **Clocks:** one page-level rAF loop. Travel runs every frame; retro payoffs run on its 15fps tick.
+- **SSR:** the rest frame renders with no clock, no `window` and no timers.
+- **Reduced motion** comes from a reactive context (`motion="auto" | "full" | "reduced"`), and each payoff declares its reduced variant.
+- **Forced colors:** one shared fallback, with `Highlight` for selected and a `CanvasText` stroke for every mark.
+- **Canvas:** deferred. Before a third material is written, decide whether `paint` returns a backend-neutral `Drawing`.
 
 ## Better than the benchmark
 
-- **Size:** no Recharts or d3. Scales, geometry and a spring integrator are hand-written. Target: core under 12 KB gzip, each material 1–3 KB, tree-shaken.
-- **Performance:** one rAF loop per chart (on the shared clock) instead of a spring per mark component. Hit testing is arithmetic on geometry, not DOM listeners. Marks are memoised by `(mark, state)`. A canvas backend for large data comes later and implements the same material contract.
+- **Size:** no Recharts, d3 or motion. Per-entry budgets enforced by `size-limit` in CI from the first extraction: core ≤ 8 KB, chart ≤ 3 KB, material ≤ 2 KB, curve ≤ 0.5 KB, time scale separate. Public claim: *a bar chart in dither under 15 KB gzip*.
+- **Performance:** one page-level rAF loop and one store per chart with **one React commit per frame**, never a spring per mark component; proven at 500 bars before chrome. Hit testing is arithmetic on geometry, not DOM listeners. Marks are memoised by `(mark, state)`. A canvas backend for large data comes later and implements the same material contract.
 - **Delight:** every material has a personality, not just a colour.
 - **Accessibility:** one keyboard stop per chart with arrow/Home/End/Enter, live announcements, a data table fallback, reduced-motion variants defined by each material, and forced-colors outlines.
 
@@ -83,7 +78,7 @@ From `docs/research/EVILCHARTS.md`.
 | Accessibility | partial (area layer, heatmap keys) | every chart: one tab stop, arrows, live region, `<title>`/`<desc>`, table fallback |
 | Chart types | area, bar, line, composed, pie, radar, radial, sankey, calendar heatmap | the same set first, then scatter, sparkline, funnel, treemap, waterfall, matrix heatmap |
 | Large data | separate ECharts engine | the same API with decimation (LTTB) and a canvas backend behind the material contract |
-| API | verbose compound children, inconsistent names | props-first with consistent names; composition only where it earns its place |
+| API | verbose compound children, inconsistent names | props-first for data, material, states; annotations as children (they carry content); one way only |
 
 ### API sketch
 
@@ -92,19 +87,21 @@ From `docs/research/EVILCHARTS.md`.
   data={days} x="day" y="lessons"
   material="dither" palette="tide"
   compare={previousFortnight}             // delta badges + tooltip change
-  annotations={[
-    {type: 'reference', y: 40, label: 'Goal'},
-    {type: 'band', from: 'Sat 14', to: 'Sun 15', label: 'Weekend'},
-    {type: 'callout', at: 'Fri 13', text: 'Exam week'},
-  ]}
-  onSelect={(d) => …}
-/>
+  selected={day} onSelectedChange={setDay}
+>
+  <Reference y={40} label="Goal" />
+  <Band from="Sat 14" to="Sun 15" label="Weekend" />
+  <Callout at="Fri 13">Exam week</Callout>
+</BarChart>
 ```
 
-## Plan
+## Plan (revised order)
 
-1. Owner confirms this split.
-2. Move the bar chart prototype onto it: scales → geometry → dither material, with dither-family palettes instead of borrowed colours.
-3. Add the hover set (pixel tooltip, guide lines, dimming, header readout), annotations (reference line, callout, range band, delta badge) and every state, all in shared chrome.
-4. Add `solid` as the second material to prove the swap. Then `pixel` and `gooey`.
-5. Expand chart types against the evilcharts inventory, one at a time.
+1. The library's own spring and one-commit-per-frame store; benchmark 500 bars.
+2. Extract scales → geometry → **dither and solid together** on the bare bar chart, with dither-family palettes and page-level defs.
+3. One-day gooey spike: geometric vs filter goo, and whether `paintGroup` is enough. Keep the decision, not the code.
+4. Line chart (`stroke` + `area`) before any chrome.
+5. Chrome: hover set, annotations, every state, a11y, forced colors.
+6. Pixel, then gooey, then the chart inventory.
+
+Approval record: the owner approved the bar chart's form and motion (`fbdd368`, "noice"), with one change: use the dither family's own palettes, not borrowed colours. On 2026-11-04 they adopted this revised plan.

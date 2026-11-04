@@ -14,6 +14,8 @@ export interface Travel {
   readonly x: Float64Array;
   /** Set targets. New channels start at `enter`; `cut` jumps without travel. */
   set(targets: ArrayLike<number>, options?: {enter?: number; cut?: boolean}): void;
+  /** Swap the spring, e.g. when the chart's material changes. Takes effect next frame. */
+  configure(spring: SpringConfig): void;
   /** Advance by dt seconds; returns true while moving. The page clock calls this; benchmarks may too. */
   step(dt: number): boolean;
   subscribe(listener: () => void): () => void;
@@ -24,6 +26,7 @@ export function createTravel(spring: SpringConfig = TRAVEL, clock = true): Trave
   let x = new Float64Array(0);
   let v = new Float64Array(0);
   let to = new Float64Array(0);
+  let config = spring;
   let version = 0;
   let off: (() => void) | null = null;
   const listeners = new Set<() => void>();
@@ -60,8 +63,11 @@ export function createTravel(spring: SpringConfig = TRAVEL, clock = true): Trave
       }
       if (changed && clock && !off) off = onFrame((dt) => travel.step(dt));
     },
+    configure(next) {
+      config = next;
+    },
     step(dt) {
-      const moving = stepSprings(x, v, to, dt, spring);
+      const moving = stepSprings(x, v, to, dt, config);
       emit();
       if (!moving && off) {
         off();
@@ -96,6 +102,7 @@ export function useTravel(targets: ArrayLike<number>, {spring = TRAVEL, enter = 
     ref.current.set(targets, {cut: true});
   }
   const travel = ref.current;
+  travel.configure(spring);
   const reduced = useMotionMode() === 'reduced';
   const key = Array.prototype.join.call(targets, ',');
   useEffect(() => {

@@ -3,6 +3,7 @@ import {BarChart} from '../src/charts/BarChart';
 import {ChartDefs} from '../src/material/defs';
 import {dither} from '../src/material/dither';
 import {solid} from '../src/material/solid';
+import {gooGeometric, gooFilter} from './spikes/gooey';
 import {ramp, SIGNAL} from '../src/material/ramp';
 import type {PaletteName} from '../src/palettes';
 
@@ -33,7 +34,7 @@ const PERIODS = [
   {caption: '9 – 22 Nov', days: fortnight(4, 9, 'Nov')},
 ];
 
-const MATERIALS = {dither, solid};
+const MATERIALS = {dither, solid, 'goo · geometric': gooGeometric, 'goo · filter': gooFilter};
 const SHOWN_PALETTES: PaletteName[] = ['tide', 'ember', 'moss', 'iris', 'riso', 'phosphor'];
 const RAMPS = [...new Set(SHOWN_PALETTES.flatMap((p) => [p, SIGNAL[p]]))].map(ramp);
 

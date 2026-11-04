@@ -7,11 +7,13 @@ import type {Material} from './types';
  */
 export const solid: Material = {
   name: 'solid',
-  shapes: new Set(['column']),
+  shapes: new Set(['column', 'area', 'stroke']),
   motion: {travel: TRAVEL},
   paint(mark, state, _memory, {ramp, signal, pitch}) {
-    if (mark.height <= 0) return null;
     const hue = state.selected ? signal : ramp;
+    if (mark.kind === 'area') return <path key={mark.id} d={mark.path} fill={hue.shadow} />;
+    if (mark.kind === 'stroke') return <path key={mark.id} d={mark.path} fill="none" stroke={hue.light} strokeWidth={pitch} strokeLinejoin="round" />;
+    if (mark.height <= 0) return null;
     const body = state.active ? hue.light : state.dimmed ? hue.shadow : hue.body;
     return (
       <g key={mark.id}>

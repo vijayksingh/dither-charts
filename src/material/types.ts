@@ -19,6 +19,8 @@ export interface Mark {
   height: number;
   base: number;
   value: number;
+  /** SVG path for `area` and `stroke` marks; x/y/width/height are then its bounds. */
+  path?: string;
 }
 
 /** What a mark means right now. Each material decides what that looks like. */

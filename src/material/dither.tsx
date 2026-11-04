@@ -74,7 +74,8 @@ const clamp = (v: number) => Math.min(1, Math.max(0, v));
 
 export const dither: Material<DitherMemory> = {
   name: 'dither',
-  shapes: new Set(['column']),
+  // Columns are windows onto the light field; so is the area under a line, whose stroke is the lit edge.
+  shapes: new Set(['column', 'area', 'stroke']),
   motion: {travel: TRAVEL},
 
   defs(ramp, pitch, prefix) {
@@ -93,6 +94,7 @@ export const dither: Material<DitherMemory> = {
   init: () => ({rows: -1, revealed: []}),
 
   step(mark, state, memory, ctx) {
+    if (mark.kind !== 'column') return false;
     const rows = Math.max(0, Math.floor(mark.height / ctx.pitch));
     const settle = memory.rows < 0 || ctx.reduced;
     for (let r = Math.max(0, memory.rows); r < rows; r++) memory.revealed[r] = settle ? -Infinity : ctx.tick;
@@ -109,6 +111,11 @@ export const dither: Material<DitherMemory> = {
   },
 
   paint(mark, state, memory, ctx) {
+    if (mark.kind === 'area') return null; // drawn by the field in paintGroup
+    if (mark.kind === 'stroke') {
+      const hue = state.selected ? ctx.signal : ctx.ramp;
+      return <path key={mark.id} d={mark.path} fill="none" stroke={hue.highlight} strokeWidth={ctx.pitch} strokeLinejoin="round" />;
+    }
     if (mark.height <= 0.5) return null;
     const {pitch, plot} = ctx;
     const d = DITHER.depth;
@@ -144,14 +151,15 @@ export const dither: Material<DitherMemory> = {
     // Marks that look alike share one clipped field.
     const groups = new Map<string, {ramp: Ramp; lift: number; bodies: ReactNode[]}>();
     marks.forEach((mark, i) => {
+      if (mark.kind === 'stroke') return;
       const memory = memories[i];
-      const settled = firstFresh(memory, ctx.tick) * pitch;
-      if (settled <= 0) return;
+      const settled = mark.kind === 'column' ? firstFresh(memory, ctx.tick) * pitch : 0;
+      if (mark.kind === 'column' && settled <= 0) return;
       const look = lookOf(states[i], memory, ctx);
       const key = `${look.ramp.stops.join()}|${look.lift}`;
       let g = groups.get(key);
       if (!g) groups.set(key, (g = {...look, bodies: []}));
-      g.bodies.push(<rect key={mark.id} x={mark.x} y={mark.base - settled} width={mark.width} height={settled} />);
+      g.bodies.push(mark.kind === 'area' ? <path key={mark.id} d={mark.path} /> : <rect key={mark.id} x={mark.x} y={mark.base - settled} width={mark.width} height={settled} />);
     });
 
     const fields = [...groups.values()].map((g, gi) => {

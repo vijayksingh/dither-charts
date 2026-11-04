@@ -26,3 +26,8 @@ export {dither, DITHER} from './material/dither';
 export {solid} from './material/solid';
 export {BarChart} from './charts/BarChart';
 export type {BarChartProps} from './charts/BarChart';
+export {LineChart} from './charts/LineChart';
+export type {LineChartProps} from './charts/LineChart';
+export {useCursor} from './behaviour/cursor';
+export {usePaint} from './material/paint';
+export {Frame, YGrid} from './chrome/Frame';

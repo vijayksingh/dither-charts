@@ -1,5 +1,6 @@
 import {useEffect, useState} from 'react';
 import {BarChart} from '../src/charts/BarChart';
+import {LineChart} from '../src/charts/LineChart';
 import {ChartDefs} from '../src/material/defs';
 import {dither} from '../src/material/dither';
 import {solid} from '../src/material/solid';
@@ -42,10 +43,18 @@ function ChartPage() {
   const [period, setPeriod] = useState(1);
   const [material, setMaterial] = useState<keyof typeof MATERIALS>('dither');
   const [palette, setPalette] = useState<PaletteName>('tide');
+  const [kind, setKind] = useState<'bar' | 'line'>('bar');
   const {caption, days} = PERIODS[period];
   return (
     <ChartDefs materials={Object.values(MATERIALS)} ramps={RAMPS}>
     <main className="dc page chart-page">
+      <div className="actions switches" role="group" aria-label="Chart">
+        {(['bar', 'line'] as const).map((k) => (
+          <button key={k} aria-pressed={kind === k} onClick={() => setKind(k)}>
+            {k}
+          </button>
+        ))}
+      </div>
       <div className="actions switches" role="group" aria-label="Material">
         {(Object.keys(MATERIALS) as (keyof typeof MATERIALS)[]).map((m) => (
           <button key={m} aria-pressed={material === m} onClick={() => setMaterial(m)}>
@@ -60,7 +69,11 @@ function ChartPage() {
           </button>
         ))}
       </div>
-      <BarChart data={days} x="label" y="value" tickLabel={(d) => d.short} unit="lessons" title="Lessons completed" caption={caption} material={MATERIALS[material]} palette={palette} />
+      {kind === 'bar' ? (
+        <BarChart data={days} x="label" y="value" tickLabel={(d) => d.short} unit="lessons" title="Lessons completed" caption={caption} material={MATERIALS[material]} palette={palette} />
+      ) : (
+        <LineChart data={days} x="label" y="value" tickLabel={(d) => d.short} unit="lessons" title="Lessons completed" caption={caption} material={MATERIALS[material]} palette={palette} />
+      )}
       <div className="actions">
         <button onClick={() => setPeriod(0)} disabled={period === 0}>
           ← Previous

@@ -112,9 +112,32 @@ export interface Material<M = unknown, G = unknown> {
   initGroup?(): G;
   /** Advance group memory in place; true while it still animates. Runs after every mark's step. */
   stepGroup?(marks: readonly Mark[], states: readonly MarkState[], memories: readonly M[], group: G, ctx: PaintContext): boolean;
-  /** Wraps every mark's nodes: shared surfaces, clips, bridges. */
+  /** Wraps every mark's nodes (an array, index-aligned with `marks`): shared surfaces, clips, bridges. */
   paintGroup?(marks: readonly Mark[], states: readonly MarkState[], memories: readonly M[], nodes: ReactNode, ctx: PaintContext, group: G): ReactNode;
   /** A key (less → more) for `levels` in 0..1, one SWATCH per level. Charts fall back to solid's. */
   legend?(levels: readonly number[], ctx: PaintContext): ReactNode;
   motion: MotionPersonality;
 }
+
+/**
+ * One family of shapes inside a material (ARCHITECTURE.md, per-shape
+ * painters): its own per-mark memory, group memory, step, paint, group paint
+ * and legend. `compose` dispatches marks to it by `kind`; its group hooks see
+ * only its own marks, states, memories and nodes. A painter never reaches
+ * into another painter's memory.
+ */
+export interface Painter<M = unknown, G = unknown> {
+  shapes: readonly ShapeKind[];
+  init?(mark: Mark): M;
+  step?(mark: Mark, state: MarkState, memory: M, ctx: PaintContext): boolean;
+  /** Omitted when the painter draws its marks as a group. */
+  paint?(mark: Mark, state: MarkState, memory: M, ctx: PaintContext): ReactNode;
+  initGroup?(): G;
+  stepGroup?(marks: readonly Mark[], states: readonly MarkState[], memories: readonly M[], group: G, ctx: PaintContext): boolean;
+  /** `nodes` are this painter's own paint results, index-aligned with `marks`. Without it the nodes are drawn as they are. */
+  paintGroup?(marks: readonly Mark[], states: readonly MarkState[], memories: readonly M[], nodes: readonly ReactNode[], ctx: PaintContext, group: G): ReactNode;
+  legend?(levels: readonly number[], ctx: PaintContext): ReactNode;
+}
+
+/** What every painter of one material shares: its defs and its motion. */
+export type MaterialBase = Pick<Material, 'defs' | 'motion'>;

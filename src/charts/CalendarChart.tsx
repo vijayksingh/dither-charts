@@ -4,11 +4,11 @@ import {currentTick} from '../clock';
 import {Frame} from '../chrome/Frame';
 import {useTravel} from '../engine/travel';
 import {MotionModeContext, useMotionMode, type MotionMode} from '../engine/motion-mode';
-import {dither} from '../material/dither';
+import {ditherCalendar} from '../material/dither';
 import {useMissingDefs, defsPrefix} from '../material/defs';
 import {usePaint} from '../material/paint';
 import {ramp as rampOf, SIGNAL} from '../material/ramp';
-import {solid} from '../material/solid';
+import {solidCalendar} from '../material/solid';
 import {REST_STATE, SWATCH, type Mark, type MarkState, type Material, type PaintContext} from '../material/types';
 import type {PaletteName} from '../palettes';
 
@@ -84,7 +84,7 @@ export function CalendarChart<T>(props: CalendarChartProps<T>) {
   );
 }
 
-function Calendar<T>({data, x, y, title, caption, unit = '', max, material = dither, palette = 'tide', pitch = 2, selected: selectedProp, defaultSelected = null, onSelectedChange}: CalendarChartProps<T>) {
+function Calendar<T>({data, x, y, title, caption, unit = '', max, material = ditherCalendar, palette = 'tide', pitch = 2, selected: selectedProp, defaultSelected = null, onSelectedChange}: CalendarChartProps<T>) {
   const id = 'dc' + useId().replace(/[^a-zA-Z0-9]/g, '');
   const reduced = useMotionMode() === 'reduced';
   const ramp = useMemo(() => rampOf(palette), [palette]);
@@ -116,7 +116,7 @@ function Calendar<T>({data, x, y, title, caption, unit = '', max, material = dit
   });
   const states = marks.map((_, i): MarkState => ({...REST_STATE, active: active === i, focused: focused && active === i, selected: selected === i}));
   const ctx: Omit<PaintContext, 'dt'> = {id, pitch, ramp, signal, defs: (r) => defsPrefix(material, r, pitch), plot, tick: currentTick(), reduced, pointer};
-  const painted = usePaint(material, marks, states, ctx);
+  const painted = usePaint(material, marks, states, ctx, solidCalendar);
 
   // Month labels on the first week of each month, if there is room since the last.
   const months: {x: number; label: string}[] = [];
@@ -190,7 +190,7 @@ function Calendar<T>({data, x, y, title, caption, unit = '', max, material = dit
           <text x={legendX - LAYOUT.labelGap} y={legendY + LAYOUT.legendBaseline} textAnchor="end" className="bar-tick">
             less
           </text>
-          <g transform={`translate(${legendX} ${legendY})`}>{(material.legend ?? solid.legend!)(LEVELS, {...ctx, dt: 0})}</g>
+          <g transform={`translate(${legendX} ${legendY})`}>{(material.legend ?? solidCalendar.legend!)(LEVELS, {...ctx, dt: 0})}</g>
           <text x={width} y={legendY + LAYOUT.legendBaseline} textAnchor="end" className="bar-tick">
             more
           </text>

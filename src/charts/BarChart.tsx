@@ -6,7 +6,8 @@ import {Frame, YGrid} from '../chrome/Frame';
 import {useTravel} from '../engine/travel';
 import {MotionModeContext, useMotionMode, type MotionMode} from '../engine/motion-mode';
 import {bandScale, linearScale} from '../scales';
-import {dither} from '../material/dither';
+import {ditherBars} from '../material/dither';
+import {solidBars} from '../material/solid';
 import {useMissingDefs, defsPrefix} from '../material/defs';
 import {ramp as rampOf, SIGNAL} from '../material/ramp';
 import {REST_STATE, type Mark, type MarkState, type Material, type PaintContext} from '../material/types';
@@ -52,7 +53,7 @@ export function BarChart<T>(props: BarChartProps<T>) {
   );
 }
 
-function Bars<T>({data, x, y, title, caption, unit = '', tickLabel, material = dither, palette = 'tide', pitch = 2, selected: selectedProp, defaultSelected = null, onSelectedChange}: BarChartProps<T>) {
+function Bars<T>({data, x, y, title, caption, unit = '', tickLabel, material = ditherBars, palette = 'tide', pitch = 2, selected: selectedProp, defaultSelected = null, onSelectedChange}: BarChartProps<T>) {
   const id = 'dc' + useId().replace(/[^a-zA-Z0-9]/g, '');
   const reduced = useMotionMode() === 'reduced';
   const ramp = useMemo(() => rampOf(palette), [palette]);
@@ -93,7 +94,7 @@ function Bars<T>({data, x, y, title, caption, unit = '', tickLabel, material = d
 
   const marks = data.map((_, i) => markAt(i, Math.max(0, heights[i] ?? targets[i])));
   const states = marks.map((_, i): MarkState => ({...REST_STATE, active: active === i, focused: focused && active === i, selected: selected === i}));
-  const painted = usePaint(material, marks, states, ctx);
+  const painted = usePaint(material, marks, states, ctx, solidBars);
 
   const width = plot.x + plot.width + 12;
   const total = values.reduce((a, v) => a + v, 0);

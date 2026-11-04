@@ -8,10 +8,10 @@
       "react/jsx-runtime"
     ],
     "gzip": true,
-    "limit": "8 KB"
+    "limit": "2.25 KB"
   },
   {
-    "name": "BarChart + dither default",
+    "name": "BarChart + default",
     "path": "dist/index.js",
     "import": "{ BarChart }",
     "ignore": [
@@ -19,51 +19,161 @@
       "react/jsx-runtime"
     ],
     "gzip": true,
-    "limit": "15 KB"
+    "limit": "7.75 KB"
   },
   {
-    "name": "solid material",
+    "name": "LineChart + default",
     "path": "dist/index.js",
-    "import": "{ solid }",
+    "import": "{ LineChart }",
     "ignore": [
       "react",
       "react/jsx-runtime"
     ],
     "gzip": true,
-    "limit": "2 KB"
+    "limit": "8.25 KB"
   },
   {
-    "name": "dither material",
+    "name": "CalendarChart + default",
     "path": "dist/index.js",
-    "import": "{ dither }",
+    "import": "{ CalendarChart }",
     "ignore": [
       "react",
       "react/jsx-runtime"
     ],
     "gzip": true,
-    "limit": "3.25 KB"
+    "limit": "7.75 KB"
   },
   {
-    "name": "gooey material",
+    "name": "dither · bars",
     "path": "dist/index.js",
-    "import": "{ gooey }",
+    "import": "{ ditherBars }",
     "ignore": [
       "react",
       "react/jsx-runtime"
     ],
     "gzip": true,
-    "limit": "5 KB"
+    "limit": "2.75 KB"
   },
   {
-    "name": "pixel material",
+    "name": "dither · line",
     "path": "dist/index.js",
-    "import": "{ pixel }",
+    "import": "{ ditherLine }",
     "ignore": [
       "react",
       "react/jsx-runtime"
     ],
     "gzip": true,
-    "limit": "3.25 KB"
+    "limit": "2.75 KB"
+  },
+  {
+    "name": "dither · calendar",
+    "path": "dist/index.js",
+    "import": "{ ditherCalendar }",
+    "ignore": [
+      "react",
+      "react/jsx-runtime"
+    ],
+    "gzip": true,
+    "limit": "2.25 KB"
+  },
+  {
+    "name": "pixel · bars",
+    "path": "dist/index.js",
+    "import": "{ pixelBars }",
+    "ignore": [
+      "react",
+      "react/jsx-runtime"
+    ],
+    "gzip": true,
+    "limit": "3 KB"
+  },
+  {
+    "name": "pixel · line",
+    "path": "dist/index.js",
+    "import": "{ pixelLine }",
+    "ignore": [
+      "react",
+      "react/jsx-runtime"
+    ],
+    "gzip": true,
+    "limit": "2.5 KB"
+  },
+  {
+    "name": "pixel · calendar",
+    "path": "dist/index.js",
+    "import": "{ pixelCalendar }",
+    "ignore": [
+      "react",
+      "react/jsx-runtime"
+    ],
+    "gzip": true,
+    "limit": "2.25 KB"
+  },
+  {
+    "name": "solid · bars",
+    "path": "dist/index.js",
+    "import": "{ solidBars }",
+    "ignore": [
+      "react",
+      "react/jsx-runtime"
+    ],
+    "gzip": true,
+    "limit": "1.25 KB"
+  },
+  {
+    "name": "solid · line",
+    "path": "dist/index.js",
+    "import": "{ solidLine }",
+    "ignore": [
+      "react",
+      "react/jsx-runtime"
+    ],
+    "gzip": true,
+    "limit": "1.5 KB"
+  },
+  {
+    "name": "solid · calendar",
+    "path": "dist/index.js",
+    "import": "{ solidCalendar }",
+    "ignore": [
+      "react",
+      "react/jsx-runtime"
+    ],
+    "gzip": true,
+    "limit": "1.5 KB"
+  },
+  {
+    "name": "gooey · bars",
+    "path": "dist/index.js",
+    "import": "{ gooeyBars }",
+    "ignore": [
+      "react",
+      "react/jsx-runtime"
+    ],
+    "gzip": true,
+    "limit": "3.5 KB"
+  },
+  {
+    "name": "gooey · line",
+    "path": "dist/index.js",
+    "import": "{ gooeyLine }",
+    "ignore": [
+      "react",
+      "react/jsx-runtime"
+    ],
+    "gzip": true,
+    "limit": "3 KB"
+  },
+  {
+    "name": "gooey · calendar",
+    "path": "dist/index.js",
+    "import": "{ gooeyCalendar }",
+    "ignore": [
+      "react",
+      "react/jsx-runtime"
+    ],
+    "gzip": true,
+    "limit": "3.5 KB"
   },
   {
     "name": "everything",
@@ -74,6 +184,6 @@
       "react/jsx-runtime"
     ],
     "gzip": true,
-    "limit": "20 KB"
+    "limit": "19 KB"
   }
 ]

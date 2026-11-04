@@ -42,3 +42,33 @@ The line chart joined the library in all four materials. Measured: dither 2.85 K
 ## Calendar cells join every material (2026-11-05): a systemic signal
 
 The calendar heatmap added a `cell` painter to every material. Measured: dither 3.18 KB, pixel 3.22 KB, gooey 4.91 KB. This is the second time a new chart type has pushed material budgets over, because **every material carries the painters for every shape**, so a bar-only user pays for lines and calendars. The new budgets (dither 3.25, pixel 3.25, gooey 5 KB) record today's sizes and are a stopgap. The fix is to split each material into per-shape painters that tree-shake, so a material import costs only the shapes a chart uses, and then restore per-shape budgets. Proposed as its own task.
+
+## Per-shape painters: budgets per slice (2026-11-05)
+
+Each material is now composed of per-shape painters (`compose`, ARCHITECTURE.md "Per-shape painters"), so a chart pays only for the shapes it draws. Each chart defaults to its own dither slice and falls back to its own solid slice; `usePaint` no longer imports the full `solid`. Rendering is unchanged: every chart × material renders byte-identical markup, and stepped frames through hover, selection and data change match the old materials exactly.
+
+What a bar-only dither user pays (gzip, size-limit 14.3.0, react ignored):
+
+| Import | Before | After |
+| --- | --- | --- |
+| `BarChart` (dither default, solid fallback) | 8,522 B | 7,690 B |
+| the dither material (`dither` → `ditherBars`) | 3,177 B | 2,748 B |
+| the solid material (`solid` → `solidBars`) | 1,385 B | 1,183 B |
+
+The other charts: `LineChart` 8,828 → 8,097 B; `CalendarChart` 8,743 → 7,574 B. Core is unchanged at 2,148 B. Whole materials still exist and cost a little more than before (the composition layer): dither 3,579 B, pixel 3,755 B, solid 1,773 B, gooey 5,416 B; everything is 18,937 B.
+
+Budgets are now per slice; each limit is the measured size rounded up to the next 0.25 KB, so any growth fails CI:
+
+| Entry | gzip | Limit |
+| --- | --- | --- |
+| core | 2,148 B | 2.25 KB |
+| BarChart + default | 7,690 B | 7.75 KB |
+| LineChart + default | 8,097 B | 8.25 KB |
+| CalendarChart + default | 7,574 B | 7.75 KB |
+| dither · bars / line / calendar | 2,748 / 2,749 / 2,237 B | 2.75 / 2.75 / 2.25 KB |
+| pixel · bars / line / calendar | 2,770 / 2,355 / 2,168 B | 3 / 2.5 / 2.25 KB |
+| solid · bars / line / calendar | 1,183 / 1,349 / 1,415 B | 1.25 / 1.5 / 1.5 KB |
+| gooey · bars / line / calendar | 3,281 / 2,970 / 3,434 B | 3.5 / 3 / 3.5 KB |
+| everything | 18,937 B | 19 KB |
+
+Module-level property reads defeat tree-shaking (esbuild keeps `const P = PIXEL.size` and everything it reaches), so painters read plain constants (`SIZE`) or build timings in functions. The same leak already exists outside this change: `GOOEY` (via `DURATION.fast`), `GLOW` and `GLIDE` are retained by every import, core included. Removing it is the next size win.

@@ -1,6 +1,5 @@
 import {createElement, Fragment, useEffect, useReducer, useRef, type ReactNode} from 'react';
 import {onFrame, useTicks} from '../clock';
-import {solid} from './solid';
 import type {Mark, MarkState, Material, PaintContext} from './types';
 
 const MAX_DT = 1 / 30;
@@ -8,11 +7,13 @@ const MAX_DT = 1 / 30;
 /**
  * Runs a material over a chart's marks: per-mark and group memory, step,
  * paint and group paint. A shape the material doesn't declare is painted by
- * `solid`, so every material works on every chart (review §1).
+ * `fallback` (each chart passes its own solid slice), so every material works
+ * on every chart (review §1); without a fallback it is not drawn. The fallback
+ * paints statelessly: no memory, no group.
  * While anything animates the chart redraws on the material's clock: the
  * 15fps tick for retro payoffs, every frame for liquids and springs.
  */
-export function usePaint(material: Material<any, any>, marks: readonly Mark[], states: readonly MarkState[], base: Omit<PaintContext, 'dt'>): ReactNode {
+export function usePaint(material: Material<any, any>, marks: readonly Mark[], states: readonly MarkState[], base: Omit<PaintContext, 'dt'>, fallback?: Material<any, any>): ReactNode {
   const memory = useRef<{material: Material<any, any>; byId: Map<string, unknown>; group: unknown; last: number}>({material, byId: new Map(), group: undefined, last: 0});
   if (memory.current.material !== material) memory.current = {material, byId: new Map(), group: material.initGroup?.(), last: 0};
   if (memory.current.group === undefined && material.initGroup) memory.current.group = material.initGroup();
@@ -31,12 +32,12 @@ export function usePaint(material: Material<any, any>, marks: readonly Mark[], s
   const own: Mark[] = [];
   const ownStates: MarkState[] = [];
   const ownMemories: unknown[] = [];
-  const fallback: ReactNode[] = [];
+  const standIns: ReactNode[] = [];
   let animating = false;
 
   marks.forEach((mark, i) => {
     if (!material.shapes.has(mark.kind)) {
-      fallback.push(solid.paint(mark, states[i], null, ctx));
+      if (fallback?.shapes.has(mark.kind)) standIns.push(fallback.paint(mark, states[i], null, ctx));
       return;
     }
     if (!byId.has(mark.id)) byId.set(mark.id, material.init?.(mark) ?? null);
@@ -60,5 +61,5 @@ export function usePaint(material: Material<any, any>, marks: readonly Mark[], s
 
   const nodes = own.map((mark, i) => material.paint(mark, ownStates[i], ownMemories[i], ctx));
   const painted = material.paintGroup && own.length ? material.paintGroup(own, ownStates, ownMemories, nodes, ctx, memory.current.group) : nodes;
-  return createElement(Fragment, null, fallback, painted);
+  return createElement(Fragment, null, standIns, painted);
 }

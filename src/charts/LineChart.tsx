@@ -6,7 +6,8 @@ import {createTravel, useTravel, type TravelConfig} from '../engine/travel';
 import {EASE} from '../engine/motion';
 import {MotionModeContext, useMotionMode, type MotionMode} from '../engine/motion-mode';
 import {linearScale} from '../scales';
-import {dither} from '../material/dither';
+import {ditherLine} from '../material/dither';
+import {solidLine} from '../material/solid';
 import {useMissingDefs, defsPrefix} from '../material/defs';
 import {usePaint} from '../material/paint';
 import {ramp as rampOf, SIGNAL} from '../material/ramp';
@@ -82,7 +83,7 @@ function useGlide(to: readonly [number, number] | null, reduced: boolean) {
   return to && at.length === 2 && shown.current ? ([at[0], at[1]] as const) : to;
 }
 
-function Line<T>({data, x, y, title, caption, unit = '', tickLabel, material = dither, palette = 'tide', pitch = 2, selected: selectedProp, defaultSelected = null, onSelectedChange}: LineChartProps<T>) {
+function Line<T>({data, x, y, title, caption, unit = '', tickLabel, material = ditherLine, palette = 'tide', pitch = 2, selected: selectedProp, defaultSelected = null, onSelectedChange}: LineChartProps<T>) {
   const id = 'dc' + useId().replace(/[^a-zA-Z0-9]/g, '');
   const reduced = useMotionMode() === 'reduced';
   const ramp = useMemo(() => rampOf(palette), [palette]);
@@ -125,7 +126,7 @@ function Line<T>({data, x, y, title, caption, unit = '', tickLabel, material = d
     pointer,
     cursor: {active, selected, focused},
   };
-  const painted = usePaint(material, marks, states, ctx);
+  const painted = usePaint(material, marks, states, ctx, solidLine);
 
   const width = plot.x + plot.width + 16;
   const total = values.reduce((a, v) => a + v, 0);

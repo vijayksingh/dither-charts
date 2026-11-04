@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Hover set prototypes</title>
+<style>
+  /*
+   * Chrome, step 1: the hover set (tooltip, guide lines, dimming), three
+   * directions on plain bars so the comparison is about the chrome. Rules
+   * from the motion system: the tooltip glides between bars instead of
+   * chasing the pointer; in 120ms, out 80ms (closes faster); reduced motion
+   * jumps. Keyboard: focus a chart, then ← →.
+   */
+  @font-face { font-family: 'Geist Pixel Square'; src: url('../fonts/GeistPixel-Square.woff2') format('woff2'); font-display: swap; }
+  :root {
+    --ground: #121110;
+    --ink: #ece6da;
+    --label: color-mix(in oklab, var(--ink) 62%, transparent);
+    --rule: color-mix(in oklab, var(--ink) 18%, transparent);
+    --grid: color-mix(in oklab, var(--ink) 7%, transparent);
+    --t1: #123257; --t2: #2a6c9e; --t3: #79c2d6; --t4: #e3f5ef;
+    --up: #9fd3a8; --down: #ec8a4f;
+    --mono: ui-monospace, 'SF Mono', Menlo, monospace;
+    --pixel: 'Geist Pixel Square', var(--mono);
+    --out: cubic-bezier(.22, 1, .36, 1);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--ground); color: var(--ink); font: 14px/1.5 ui-sans-serif, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  main { max-width: 1160px; margin: 0 auto; padding: 48px 16px 96px; }
+  h1 { font-size: 15px; font-weight: 600; margin: 0 0 4px; }
+  .lede { color: var(--label); margin: 0 0 40px; max-width: 70ch; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(560px, 1fr)); gap: 56px 40px; }
+  figure { margin: 0; }
+  figcaption { display: flex; gap: 10px; align-items: baseline; margin-bottom: 18px; }
+  figcaption b { font: 500 12px var(--mono); letter-spacing: .02em; }
+  figcaption span { color: var(--label); font-size: 12px; }
+  .plot { position: relative; outline: none; width: fit-content; }
+  .plot:focus-visible { outline: 1px dashed var(--ink); outline-offset: 8px; }
+  svg { display: block; overflow: visible; }
+  text { font: 10px var(--mono); fill: var(--label); }
+  .bar { transition: opacity 150ms var(--out); }
+  .plot[data-active] .bar:not(.on) { opacity: .42; }
+  .day.on { fill: var(--ink); }
+  .chrome { opacity: 0; transition: opacity 80ms var(--out); pointer-events: none; }
+  .plot[data-active] .chrome { opacity: 1; transition-duration: 120ms; }
+  .move { transition: transform 150ms var(--out); }
+  @media (prefers-reduced-motion: reduce) { .bar, .chrome, .move { transition: none !important; } }
+
+  /* A · Window: a 1-bit window tooltip with a hard one-cell shadow. */
+  .tip-window { position: absolute; left: 0; top: 0; min-width: 104px; background: var(--ground); border: 1px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); font: 11px var(--mono); }
+  .tip-window .bar-title { display: flex; justify-content: space-between; gap: 12px; padding: 3px 7px; background: var(--ink); color: var(--ground); font-weight: 600; }
+  .tip-window .body { padding: 6px 8px 7px; display: grid; gap: 2px; }
+  .tip-window .value { font: 22px/1 var(--pixel); color: var(--ink); }
+
+  /* B · Axis readout: no box; the axes carry the answer. */
+  .axis-tag { position: absolute; left: 0; top: 0; padding: 1px 5px; background: var(--ink); color: var(--ground); font: 600 10px var(--mono); }
+
+  /* C · Inline tag: a small value tag sits on the bar with a notch. */
+  .tag { position: absolute; left: 0; top: 0; padding: 3px 7px 4px; background: var(--t4); color: #07121f; font: 600 11px var(--mono); border-radius: 2px; white-space: nowrap; }
+  .tag::after { content: ''; position: absolute; left: 50%; bottom: -4px; width: 8px; height: 4px; transform: translateX(-50%); background: var(--t4); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+
+  .delta { font: 10px var(--mono); }
+  .delta.up { color: var(--up); }
+  .delta.down { color: var(--down); }
+  .tag .delta.up { color: #1d6b39; }
+  .tag .delta.down { color: #9c3a1a; }
+  .muted { color: var(--label); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Hover set · three directions</h1>
+  <p class="lede">Hover a bar, or focus a chart and use ← →. The tooltip glides between bars instead of chasing the pointer; other bars dim one step. Deltas compare with the previous fortnight.</p>
+  <div class="grid" id="grid"></div>
+</main>
+<script>
+  const DATA = [31, 23, 20, 32, 48, 23, 17, 28, 30, 36, 31, 18, 6, 11];
+  const PREV = [26, 25, 22, 27, 39, 30, 12, 29, 24, 38, 27, 21, 9, 8];
+  const DAYS = ['Mon 9', 'Tue 10', 'Wed 11', 'Thu 12', 'Fri 13', 'Sat 14', 'Sun 15', 'Mon 16', 'Tue 17', 'Wed 18', 'Thu 19', 'Fri 20', 'Sat 21', 'Sun 22'];
+  const W = 24, GAP = 12, H = 180, AXIS = 32, TOP = 28, MAX = 60;
+  const xAt = (i) => AXIS + 8 + i * (W + GAP);
+  const width = xAt(DATA.length - 1) + W + 16;
+  const base = TOP + H;
+  const yv = (v) => base - (v / MAX) * H;
+  const delta = (i) => { const d = DATA[i] - PREV[i]; const pct = Math.round((d / PREV[i]) * 100); return {d, pct, cls: d >= 0 ? 'up' : 'down', text: `${d >= 0 ? '+' : '−'}${Math.abs(pct)}%`}; };
+
+  function svg(id, extra) {
+    let s = '';
+    for (const t of [0, 20, 40, 60]) {
+      s += `<rect x="${AXIS}" y="${Math.round(yv(t))}" width="${width - AXIS}" height="1" fill="var(${t ? '--grid' : '--rule'})"/>`;
+      s += `<text x="${AXIS - 8}" y="${yv(t) + 3}" text-anchor="end">${t}</text>`;
+    }
+    DATA.forEach((v, i) => {
+      s += `<g class="bar" data-i="${i}"><rect x="${xAt(i)}" y="${yv(v)}" width="${W}" height="${base - yv(v)}" fill="var(--t2)"/><rect x="${xAt(i)}" y="${yv(v)}" width="${W}" height="2" fill="var(--t3)"/></g>`;
+      s += `<text class="day" data-i="${i}" x="${xAt(i) + W / 2}" y="${base + 15}" text-anchor="middle">${DAYS[i][0]}</text>`;
+      // Hit area: the whole column.
+      s += `<rect class="hit" data-i="${i}" x="${xAt(i) - GAP / 2}" y="0" width="${W + GAP}" height="${base + 22}" fill="transparent"/>`;
+    });
+    return `<svg width="${width}" height="${base + 24}" shape-rendering="crispEdges">${s}<g class="chrome">${extra}</g></svg>`;
+  }
+
+  /* Each direction: extra SVG chrome, HTML overlay, and how to place them for bar i. */
+  const DIRECTIONS = [
+    {
+      name: 'A · Window', note: 'a 1-bit window above the bar; a short guide to it, a value line across',
+      svg: `<g class="move guide"><line class="g-down" x1="0" x2="0" stroke="var(--ink)" stroke-dasharray="1 3" shape-rendering="auto"/><line class="g-across" y1="0" y2="0" stroke="var(--ink)" stroke-opacity=".35" stroke-dasharray="1 3"/></g>`,
+      html: `<div class="chrome move tip-window"><div class="bar-title"><span class="d"></span><span class="delta"></span></div><div class="body"><span class="value"></span><span class="muted p"></span></div></div>`,
+      place(root, i) {
+        const x = xAt(i) + W / 2, top = yv(DATA[i]);
+        const tip = root.querySelector('.tip-window');
+        tip.querySelector('.d').textContent = DAYS[i];
+        const dl = delta(i);
+        const del = tip.querySelector('.delta'); del.textContent = dl.text; del.className = 'delta';
+        tip.querySelector('.value').textContent = DATA[i];
+        tip.querySelector('.p').textContent = `prev ${PREV[i]} lessons`;
+        const tw = tip.offsetWidth, th = tip.offsetHeight;
+        const left = Math.min(Math.max(x - tw / 2, AXIS), width - tw);
+        tip.style.transform = `translate(${left}px, ${top - th - 12}px)`;
+        const down = root.querySelector('.g-down'); down.setAttribute('x1', x); down.setAttribute('x2', x); down.setAttribute('y1', top - 11); down.setAttribute('y2', top - 2);
+        const across = root.querySelector('.g-across'); across.setAttribute('x1', AXIS); across.setAttribute('x2', xAt(i)); across.setAttribute('y1', top + 0.5); across.setAttribute('y2', top + 0.5);
+      },
+    },
+    {
+      name: 'B · Axis readout', note: 'no box: the value marks the y-axis, the day lights on the x-axis',
+      svg: `<g class="guide"><line class="cross-v" stroke="var(--ink)" stroke-opacity=".5" stroke-dasharray="1 2"/><line class="cross-h" stroke="var(--ink)" stroke-opacity=".5" stroke-dasharray="1 2"/></g>`,
+      html: `<div class="chrome move axis-tag"><span class="v"></span></div><div class="chrome move axis-tag" style="background:transparent;color:var(--ink);padding:0"><span class="delta"></span></div>`,
+      place(root, i) {
+        const x = xAt(i) + W / 2, top = yv(DATA[i]);
+        const [tag, del] = root.querySelectorAll('.axis-tag');
+        tag.querySelector('.v').textContent = DATA[i];
+        tag.style.transform = `translate(${AXIS - tag.offsetWidth - 4}px, ${top - tag.offsetHeight / 2}px)`;
+        const dl = delta(i);
+        const d = del.querySelector('.delta'); d.textContent = dl.text; d.className = `delta ${dl.cls}`;
+        del.style.transform = `translate(${xAt(i) + W + 6}px, ${top - 7}px)`;
+        const v = root.querySelector('.cross-v'); v.setAttribute('x1', x); v.setAttribute('x2', x); v.setAttribute('y1', top); v.setAttribute('y2', base + 4);
+        const h = root.querySelector('.cross-h'); h.setAttribute('x1', AXIS); h.setAttribute('x2', xAt(i)); h.setAttribute('y1', top + 0.5); h.setAttribute('y2', top + 0.5);
+      },
+    },
+    {
+      name: 'C · Inline tag', note: 'a small value tag sits on the bar, nothing else',
+      svg: ``,
+      html: `<div class="chrome move tag"><span class="v"></span> <span class="delta"></span></div>`,
+      place(root, i) {
+        const x = xAt(i) + W / 2, top = yv(DATA[i]);
+        const tag = root.querySelector('.tag');
+        tag.querySelector('.v').textContent = DATA[i];
+        const dl = delta(i);
+        const d = tag.querySelector('.delta'); d.textContent = dl.text; d.className = `delta ${dl.cls}`;
+        tag.style.transform = `translate(${x - tag.offsetWidth / 2}px, ${top - tag.offsetHeight - 8}px)`;
+      },
+    },
+  ];
+
+  document.getElementById('grid').innerHTML = DIRECTIONS.map((d, k) => `
+    <figure>
+      <figcaption><b>${d.name}</b><span>${d.note}</span></figcaption>
+      <div class="plot" tabindex="0" role="group" aria-label="Lessons completed. Use arrow keys to move between days." data-k="${k}">
+        ${svg(k, d.svg)}${d.html}
+        <p class="sr" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></p>
+      </div>
+    </figure>`).join('');
+
+  document.querySelectorAll('.plot').forEach((root) => {
+    const dir = DIRECTIONS[+root.dataset.k];
+    let active = null;
+    const set = (i) => {
+      if (i === active) return;
+      const first = active === null;
+      active = i;
+      root.querySelectorAll('.bar, .day').forEach((el) => el.classList.toggle('on', +el.dataset.i === i));
+      if (i === null) { root.removeAttribute('data-active'); return; }
+      // First appearance places without gliding; after that the chrome glides.
+      root.querySelectorAll('.move').forEach((el) => (el.style.transition = first ? 'none' : ''));
+      dir.place(root, i);
+      if (first) root.querySelectorAll('.move').forEach((el) => void el.getBoundingClientRect());
+      root.setAttribute('data-active', '');
+      const dl = delta(i);
+      root.querySelector('.sr').textContent = `${DAYS[i]}: ${DATA[i]} lessons, ${dl.d >= 0 ? 'up' : 'down'} ${Math.abs(dl.pct)}% on the previous fortnight`;
+      requestAnimationFrame(() => root.querySelectorAll('.move').forEach((el) => (el.style.transition = '')));
+    };
+    root.querySelectorAll('.hit').forEach((h) => h.addEventListener('pointerenter', () => set(+h.dataset.i)));
+    root.addEventListener('pointerleave', () => set(null));
+    root.addEventListener('keydown', (e) => {
+      const step = {ArrowRight: 1, ArrowLeft: -1}[e.key];
+      if (step) { e.preventDefault(); set(active === null ? (step > 0 ? 0 : DATA.length - 1) : Math.max(0, Math.min(DATA.length - 1, active + step))); }
+      if (e.key === 'Escape') set(null);
+    });
+    root.addEventListener('blur', () => set(null));
+  });
+</script>
+</body>
+</html>

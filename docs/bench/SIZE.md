@@ -34,3 +34,7 @@ Measured at 2.53 KB gzip. It covers four behaviours (morph, melt, bend and merge
 ## The motion system joins every material (2026-11-04)
 
 Materials now move on shared timing roles (`engine/motion.ts`: a bezier solver plus roles, about 0.4 KB gzip). Each material's measurement includes it, though any chart pays for it only once. Measured: solid 884 B, dither 2.4 KB, gooey 3,002 B. The gooey budget is now 3.5 KB; every other budget is unchanged.
+
+## Materials paint lines as well as bars (2026-11-05)
+
+The line chart joined the library in all four materials. Measured: dither 2.85 KB (cap band, shadow side and per-day afterglow) and gooey 3.93 KB (monotone liquid surface, slosh, glow and ripple). Pixel is 2.83 KB, solid 1.08 KB. The new budgets are dither 3 KB and gooey 4.5 KB; the others are unchanged, and a bar chart in dither is 7.94 KB against the 15 KB claim. If bar-only users shouldn't pay for line code, the next step is to split each material's line painter into its own entry point.

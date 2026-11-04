@@ -21,6 +21,10 @@ export interface Mark {
   value: number;
   /** SVG path for `area` and `stroke` marks; x/y/width/height are then its bounds. */
   path?: string;
+  /** The datum points of an `area` or `stroke` mark, left to right, in plot px (travelled values). */
+  points?: readonly (readonly [number, number])[];
+  /** Exact target y of each point, while `points` travel. */
+  edges?: readonly number[];
   /** Where the exact value sits (y px) while geometry travels: the crisp value edge. */
   edge?: number;
 }
@@ -65,6 +69,8 @@ export interface PaintContext {
   dt: number;
   /** The pointer over the plot, in SVG px; null when it is elsewhere. */
   pointer?: {x: number; y: number} | null;
+  /** Datum-level attention, for materials that draw one mark across many data (a line's area). */
+  cursor?: {active: number | null; selected: number | null; focused: boolean};
   reduced: boolean;
 }
 

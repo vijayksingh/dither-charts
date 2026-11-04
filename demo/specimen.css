@@ -237,3 +237,11 @@ button[aria-pressed='true'] {
   font-size: 10px;
   color: var(--dc-label);
 }
+.line-value {
+  font: 600 11px var(--dc-font-num);
+  fill: var(--page-ink, currentColor);
+  font-variant-numeric: tabular-nums;
+  paint-order: stroke;
+  stroke: var(--page-ground, Canvas);
+  stroke-width: 3px;
+}

@@ -19,6 +19,12 @@ import type {Material, Mark, MarkState, PaintContext, Ramp} from './types';
  *            DITHER.fillTicks, in Bayer order
  *   glow     an active mark's field lifts at once; on release it falls
  *            back through DITHER.decay, leaving a trail across marks
+ *
+ * Lines (demo/prototypes/line.html): the area is a window onto the same
+ * field; its lit edge is a cap band INSIDE the window (a stroke on top read
+ * as a double outline); the shadow side extrudes at the right end. Afterglow
+ * is per day: the active day's slice of the field lifts and falls back, so
+ * a sweep leaves a trail that switches off in Bayer order.
  * ───────────────────────────────────────────────────────── */
 
 export const DITHER = {
@@ -30,7 +36,13 @@ export const DITHER = {
   lift: 0.22,              // tone added at full glow
   decay: [1, 0.6, 0.3, 0.1, 0], // glow by ticks since release
   dim: -0.18,              // tone offset for dimmed marks
+  cap: 3,                  // px the lit edge band reaches inside a line's window
 };
+
+/** Line afterglow: tick each day was released at; -1 while active. */
+export interface DitherGroup {
+  slices: Map<number, number>;
+}
 
 export interface DitherMemory {
   rows: number;
@@ -72,7 +84,7 @@ function lookOf(state: MarkState, memory: DitherMemory, ctx: PaintContext) {
 const toneAt = (row: number, rows: number) => DITHER.floor + (DITHER.ceiling - DITHER.floor) * (row / rows);
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
 
-export const dither: Material<DitherMemory> = {
+export const dither: Material<DitherMemory, DitherGroup> = {
   name: 'dither',
   // Columns are windows onto the light field; so is the area under a line, whose stroke is the lit edge.
   shapes: new Set(['column', 'area', 'stroke']),
@@ -117,7 +129,7 @@ export const dither: Material<DitherMemory> = {
   paint(mark, state, memory, ctx) {
     if (mark.kind === 'area') return null; // drawn by the field in paintGroup
     const {ramp, lift} = lookOf(state, memory, ctx);
-    if (mark.kind === 'stroke') return <path key={mark.id} d={mark.path} fill="none" stroke={ramp.highlight} strokeWidth={ctx.pitch} strokeLinejoin="round" />;
+    if (mark.kind === 'stroke') return null; // the lit edge is the cap band, drawn inside the area's window
     if (mark.height <= 0.5) return null;
     const {pitch, plot} = ctx;
     const d = DITHER.depth;
@@ -147,9 +159,38 @@ export const dither: Material<DitherMemory> = {
     );
   },
 
-  paintGroup(marks, states, memories, nodes, ctx) {
+  initGroup: () => ({slices: new Map()}),
+
+  stepGroup(marks, _states, _memories, g, ctx) {
+    if (!marks.some((m) => m.kind === 'area')) return false;
+    const active = ctx.cursor?.active ?? null;
+    for (const [day, at] of g.slices) {
+      if (day === active) continue;
+      if (at < 0) {
+        if (ctx.reduced) g.slices.delete(day);
+        else g.slices.set(day, ctx.tick);
+      } else if (ctx.tick - at >= DITHER.decay.length - 1) g.slices.delete(day);
+    }
+    if (active !== null && !ctx.reduced) g.slices.set(active, -1);
+    for (const at of g.slices.values()) if (at >= 0) return true;
+    return false;
+  },
+
+  paintGroup(marks, states, memories, nodes, ctx, group) {
     const {pitch, plot} = ctx;
     const plotRows = plot.height / pitch;
+    const floor = plot.y + plot.height;
+    /** The field as horizontal strips over [x, x + w], lifted by `lift`. */
+    const field = (scale: DitherScale, lift: number, x: number, w: number, key: string) => {
+      const strips: {row: number; rows: number; fill: string}[] = [];
+      for (let r = 0; r < plotRows; r++) {
+        const fill = scale.fill(clamp(toneAt(r, plotRows) + lift));
+        const last = strips[strips.length - 1];
+        if (last && last.fill === fill) last.rows++;
+        else strips.push({row: r, rows: 1, fill});
+      }
+      return strips.map((s) => <rect key={`${key}${s.row}`} x={x} y={floor - (s.row + s.rows) * pitch} width={w} height={s.rows * pitch} fill={s.fill} />);
+    };
     // Marks that look alike share one clipped field.
     const groups = new Map<string, {ramp: Ramp; lift: number; bodies: ReactNode[]}>();
     marks.forEach((mark, i) => {
@@ -167,29 +208,53 @@ export const dither: Material<DitherMemory> = {
     const fields = [...groups.values()].map((g, gi) => {
       const scale = scaleFor(ctx.defs(g.ramp), g.ramp, pitch);
       const clip = `${ctx.id}-field-${gi}`;
-      const strips: {row: number; rows: number; fill: string}[] = [];
-      for (let r = 0; r < plotRows; r++) {
-        const fill = scale.fill(clamp(toneAt(r, plotRows) + g.lift));
-        const last = strips[strips.length - 1];
-        if (last && last.fill === fill) last.rows++;
-        else strips.push({row: r, rows: 1, fill});
-      }
-      const floor = plot.y + plot.height;
       return (
         <g key={clip}>
           <clipPath id={clip}>{g.bodies}</clipPath>
-          <g clipPath={`url(#${clip})`}>
-            {strips.map((s) => (
-              <rect key={s.row} x={plot.x} y={floor - (s.row + s.rows) * pitch} width={plot.width + DITHER.depth} height={s.rows * pitch} fill={s.fill} />
-            ))}
-          </g>
+          <g clipPath={`url(#${clip})`}>{field(scale, g.lift, plot.x, plot.width + DITHER.depth, 's')}</g>
         </g>
       );
     });
 
+    // Lines: afterglow slices and the lit edge inside the window, the shadow side at the right end.
+    const lines = marks
+      .filter((m) => m.kind === 'area' && m.points && m.points.length > 1)
+      .map((mark) => {
+        const pts = mark.points!;
+        const ramp = ctx.ramp;
+        const scale = scaleFor(ctx.defs(ramp), ramp, pitch);
+        const half = (pts[1][0] - pts[0][0]) / 2;
+        const clip = `${ctx.id}-line`;
+        const edge = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${y}`).join('');
+        const [rx, ry] = pts[pts.length - 1];
+        const d = DITHER.depth;
+        const glow = [...group.slices].map(([day, at]) => {
+          const g = at < 0 ? 1 : DITHER.decay[Math.min(DITHER.decay.length - 1, ctx.tick - at)];
+          const lift = Math.round(g * DITHER.lift * 20) / 20;
+          if (lift <= 0 || !pts[day]) return null;
+          const a = Math.max(pts[0][0], pts[day][0] - half);
+          const b = Math.min(rx, pts[day][0] + half);
+          return <g key={day}>{field(scale, lift, a, b - a, `g${day}-`)}</g>;
+        });
+        return (
+          <g key={mark.id}>
+            {floor - ry > 0.5 && <path d={`M${rx} ${ry}l${d} ${-d}V${floor - d}l${-d} ${d}Z`} fill={ramp.shadow} />}
+            <clipPath id={clip}>
+              <path d={mark.path} />
+            </clipPath>
+            <g clipPath={`url(#${clip})`}>
+              {glow}
+              <path d={edge} fill="none" stroke={ramp.highlight} strokeWidth={DITHER.cap * 2} strokeLinejoin="round" />
+              <path d={edge} fill="none" stroke={`url(#${ctx.defs(ramp)}-fine)`} strokeWidth={DITHER.cap * 2} strokeLinejoin="round" />
+            </g>
+          </g>
+        );
+      });
+
     return (
       <>
         {fields}
+        {lines}
         {nodes}
       </>
     );

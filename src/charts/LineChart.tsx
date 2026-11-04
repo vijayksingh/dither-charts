@@ -1,8 +1,9 @@
-import {useId, useMemo} from 'react';
+import {useEffect, useId, useMemo, useRef, useState, useSyncExternalStore} from 'react';
 import {currentTick} from '../clock';
 import {useCursor} from '../behaviour/cursor';
 import {Frame, YGrid} from '../chrome/Frame';
-import {useTravel} from '../engine/travel';
+import {createTravel, useTravel, type TravelConfig} from '../engine/travel';
+import {EASE} from '../engine/motion';
 import {MotionModeContext, useMotionMode, type MotionMode} from '../engine/motion-mode';
 import {linearScale} from '../scales';
 import {dither} from '../material/dither';
@@ -12,15 +13,29 @@ import {ramp as rampOf, SIGNAL} from '../material/ramp';
 import {REST_STATE, type Mark, type Material, type PaintContext} from '../material/types';
 import type {PaletteName} from '../palettes';
 
-/* Layout, in CSS px. */
+/* ─────────────────────────────────────────────────────────
+ * LINE CHART (demo/prototypes/line.html, owner's pick)
+ *
+ * One series: the area under a line. The line is the value edge; the area
+ * is the same quantity seen as volume, never a second series. Each material
+ * paints the area and its edge in its own way.
+ *
+ * Hover / keys pick a day. A square marker sits on the value and a crisp
+ * label states it; the marker GLIDES between days (GLIDE, smooth-out, no
+ * overshoot). First appearance places without travel; reduced motion jumps.
+ * ───────────────────────────────────────────────────────── */
+
 const LAYOUT = {
-  step: 36,       // px between points
+  step: 32,       // px between days: four 8px pixel columns, so pixel lines sit on the grid
   plotHeight: 200,
   axisWidth: 28,
   labelHeight: 22,
-  headroom: 14,
-  marker: 3,      // cells: the active point's square
+  headroom: 22,   // room for the value label above the highest point
+  marker: 3,      // cells: the marker's square
 };
+
+/** The marker's glide: hover-in timing, no stagger, never overshooting the point. */
+const GLIDE: TravelConfig = {grow: {duration: 150, ease: EASE.smooth}, shrink: {duration: 150, ease: EASE.smooth}, stagger: false};
 
 export interface LineChartProps<T> {
   data: readonly T[];
@@ -30,7 +45,7 @@ export interface LineChartProps<T> {
   caption?: string;
   unit?: string;
   tickLabel?: (datum: T, index: number) => string;
-  material?: Material<any>;
+  material?: Material<any, any>;
   palette?: PaletteName;
   pitch?: number;
   selected?: number | null;
@@ -47,6 +62,26 @@ export function LineChart<T>(props: LineChartProps<T>) {
   );
 }
 
+/** Glides a point to `to`; appears in place when it was hidden. */
+function useGlide(to: readonly [number, number] | null, reduced: boolean) {
+  const travel = useRef(createTravel(GLIDE)).current;
+  const shown = useRef(false);
+  const key = to ? `${to[0]},${to[1]}` : '';
+  useEffect(() => {
+    if (!to) {
+      shown.current = false;
+      return;
+    }
+    travel.set(to, {cut: !shown.current || reduced});
+    shown.current = true;
+    // `key` stands for the target point.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, reduced, travel]);
+  useSyncExternalStore(travel.subscribe, travel.version, travel.version);
+  const at = travel.x;
+  return to && at.length === 2 && shown.current ? ([at[0], at[1]] as const) : to;
+}
+
 function Line<T>({data, x, y, title, caption, unit = '', tickLabel, material = dither, palette = 'tide', pitch = 2, selected: selectedProp, defaultSelected = null, onSelectedChange}: LineChartProps<T>) {
   const id = 'dc' + useId().replace(/[^a-zA-Z0-9]/g, '');
   const reduced = useMotionMode() === 'reduced';
@@ -54,29 +89,42 @@ function Line<T>({data, x, y, title, caption, unit = '', tickLabel, material = d
   const signal = useMemo(() => rampOf(SIGNAL[palette]), [palette]);
   const ownDefs = useMissingDefs(material, [ramp, signal], pitch);
   const {active, focused, selected, point, toggle, plotProps} = useCursor({data, selected: selectedProp, defaultSelected, onSelectedChange});
+  const [pointer, setPointer] = useState<{x: number; y: number} | null>(null);
 
   const {step, plotHeight, axisWidth, labelHeight, headroom, marker} = LAYOUT;
   const values = data.map((d) => Number(d[y]));
-  const plot = {x: axisWidth + 8, y: headroom, width: Math.max(0, data.length - 1) * step, height: plotHeight};
+  const plot = {x: axisWidth + 12, y: headroom, width: Math.max(0, data.length - 1) * step, height: plotHeight};
   const base = plot.y + plot.height;
   const vy = linearScale([0, Math.max(0, ...values)], [base, plot.y]);
   const px = (i: number) => plot.x + i * step;
+  const targets = values.map((v) => vy(v));
 
   // Each point's y travels; the line and area are rebuilt from them every frame.
   // y grows upward: a smaller y is a rising value.
-  const ys = useTravel(values.map((v) => vy(v)), {config: material.motion.travel, enter: base, rising: (a, b) => b < a});
-  const pts = values.map((_, i) => [px(i), Math.min(base, ys[i] ?? vy(values[i]))] as const);
+  const ys = useTravel(targets, {config: material.motion.travel, enter: base, rising: (a, b) => b < a});
+  const pts = values.map((_, i) => [px(i), Math.min(base, ys[i] ?? targets[i])] as const);
   const line = pts.map(([px_, py], i) => `${i ? 'L' : 'M'}${px_} ${py}`).join('');
   const area = `${line}L${px(data.length - 1)} ${base}L${plot.x} ${base}Z`;
   const top = Math.min(...pts.map((p) => p[1]));
-  const bounds = {x: plot.x, y: top, width: plot.width, height: base - top, base, index: 0, series: String(y), value: 0};
+  const bounds = {x: plot.x, y: top, width: plot.width, height: base - top, base, index: 0, series: String(y), value: 0, points: pts, edges: targets};
   const marks: Mark[] = [
     {...bounds, id: `${id}-area`, kind: 'area', path: area},
     {...bounds, id: `${id}-stroke`, kind: 'stroke', path: line},
   ];
   const states = marks.map(() => REST_STATE);
 
-  const ctx: Omit<PaintContext, 'dt'> = {id, pitch, ramp, signal, defs: (r) => defsPrefix(material, r, pitch), plot, tick: currentTick(), reduced};
+  const ctx: Omit<PaintContext, 'dt'> = {
+    id,
+    pitch,
+    ramp,
+    signal,
+    defs: (r) => defsPrefix(material, r, pitch),
+    plot,
+    tick: currentTick(),
+    reduced,
+    pointer,
+    cursor: {active, selected, focused},
+  };
   const painted = usePaint(material, marks, states, ctx);
 
   const width = plot.x + plot.width + 16;
@@ -85,6 +133,16 @@ function Line<T>({data, x, y, title, caption, unit = '', tickLabel, material = d
   const name = (i: number) => String(data[i][x]);
   const short = (i: number) => (tickLabel ? tickLabel(data[i], i) : name(i));
   const size = marker * pitch;
+
+  // The marker glides to the active day; its label clears the days either side.
+  const glide = useGlide(active === null ? null : pts[active], reduced);
+  const labelY = active === null ? 0 : Math.min(...[active - 1, active, active + 1].filter((i) => i >= 0 && i < pts.length).map((i) => pts[i][1])) - 10;
+  const square = (cx: number, cy: number, fill: string) => (
+    <>
+      <rect x={Math.round(cx - size / 2) - pitch} y={Math.round(cy - size / 2) - pitch} width={size + 2 * pitch} height={size + 2 * pitch} fill="var(--page-ground, Canvas)" />
+      <rect x={Math.round(cx - size / 2)} y={Math.round(cy - size / 2)} width={size} height={size} fill={fill} />
+    </>
+  );
 
   return (
     <Frame
@@ -97,24 +155,37 @@ function Line<T>({data, x, y, title, caption, unit = '', tickLabel, material = d
       keys="Use arrow keys to move between points, Enter to select."
       live={active !== null ? `${name(active)}: ${values[active]} ${unit}${selected === active ? ', selected' : ''}`.replace(/ ,/, ',') : ''}
     >
-      <svg width={width} height={base + labelHeight} shapeRendering="crispEdges" aria-hidden>
+      <svg
+        width={width}
+        height={base + labelHeight}
+        shapeRendering="crispEdges"
+        aria-hidden
+        onPointerMove={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          setPointer({x: e.clientX - r.left, y: e.clientY - r.top});
+        }}
+        onPointerLeave={() => setPointer(null)}
+      >
         {ownDefs}
         <YGrid scale={vy} x={axisWidth} width={width - axisWidth} />
         <g shapeRendering="auto">{painted}</g>
-        {pts.map(([cx, cy], i) => {
-          const on = active === i || selected === i;
-          const hue = selected === i ? signal : ramp;
-          return (
-            <g key={i} data-dc-mark data-active={active === i || undefined} data-selected={selected === i || undefined} data-focused={(focused && active === i) || undefined}>
-              <rect x={cx - step / 2} y={plot.y - headroom} width={step} height={plot.height + headroom + labelHeight} fill="transparent" onPointerEnter={() => point(i)} onClick={() => toggle(i)} />
-              {on && <rect x={Math.round(cx - size / 2) - pitch} y={Math.round(cy - size / 2) - pitch} width={size + 2 * pitch} height={size + 2 * pitch} fill="var(--page-ground, Canvas)" />}
-              {on && <rect x={Math.round(cx - size / 2)} y={Math.round(cy - size / 2)} width={size} height={size} fill={hue.highlight} />}
-              <text x={cx} y={base + 15} textAnchor="middle" className="bar-day">
-                {short(i)}
-              </text>
-            </g>
-          );
-        })}
+        {pts.map(([cx], i) => (
+          <g key={i} data-dc-mark data-active={active === i || undefined} data-selected={selected === i || undefined} data-focused={(focused && active === i) || undefined}>
+            <rect x={cx - step / 2} y={0} width={step} height={base + labelHeight} fill="transparent" onPointerEnter={() => point(i)} onClick={() => toggle(i)} />
+            <text x={cx} y={base + 15} textAnchor="middle" className="bar-day">
+              {short(i)}
+            </text>
+          </g>
+        ))}
+        {selected !== null && selected !== active && square(pts[selected][0], pts[selected][1], signal.highlight)}
+        {glide && active !== null && (
+          <g pointerEvents="none" data-dc-marker>
+            {square(glide[0], glide[1], (selected === active ? signal : ramp).highlight)}
+            <text x={glide[0]} y={labelY} textAnchor="middle" className="line-value">
+              {values[active]}
+            </text>
+          </g>
+        )}
       </svg>
     </Frame>
   );

@@ -18,6 +18,13 @@ import type {Mark, MarkState, Material, PaintContext, Ramp} from './types';
  *   focus lights the focused bar the same way. Brightness is quantised, so
  *   the light is pixelated too. Reduced motion: the glow only, no ripples.
  *
+ * LINES (demo/prototypes/line.html): the line is a stair-stepped pixel path,
+ *   one column per 8px between days, interpolated; vertical runs split
+ *   between neighbouring columns; falling runs take one step of shade (they
+ *   face away from the light). The area fills whole pixels below the line,
+ *   shaded relative to the form, never in global bands. The line rounds to
+ *   whole pixels; the label states the exact value.
+ *
  * DATA CHANGE (Tetris drops)
  *   grow     new rows fall in from the top of the plot, stepping down the
  *            grid with gravity, PIXEL.dropGap apart (capped), landing on
@@ -59,6 +66,20 @@ interface GroupMemory {
 
 const mix = (a: string, b: string, pct: number) => `color-mix(in oklab, ${a}, ${b} ${pct}%)`;
 const tones = (r: Ramp) => ({lit: mix(r.body, r.light, 60), left: mix(r.body, r.light, 30), mid: r.body, right: mix(r.body, r.shadow, 45), foot: mix(r.body, r.shadow, 55)});
+const lineTones = (r: Ramp) => ({line: r.light, lineShade: mix(r.light, r.body, 40), body: mix(r.body, r.shadow, 30), left: mix(r.body, r.light, 15), right: mix(r.body, r.shadow, 60), foot: mix(r.body, r.shadow, 65)});
+
+type Source = {x: number; y: number} | null;
+
+/** Where the light comes from: the pointer, else the keyboard-focused datum. */
+function sourceOf(marks: readonly Mark[], states: readonly MarkState[], ctx: PaintContext): Source {
+  if (ctx.pointer) return ctx.pointer;
+  const focused = states.findIndex((s) => s.focused);
+  if (focused >= 0) return {x: marks[focused].x + marks[focused].width / 2, y: marks[focused].y};
+  const line = marks.find((m) => m.kind === 'area' && m.points);
+  const day = ctx.cursor?.focused ? ctx.cursor.active : null;
+  if (line && day !== null && day !== undefined && line.points![day]) return {x: line.points![day][0], y: line.points![day][1]};
+  return null;
+}
 
 /** How far a falling row has come, 0..1: gravity, so it speeds up as it drops. */
 function fallen(t: number, row: number, plotRows: number) {
@@ -94,12 +115,13 @@ export function pixel(): Material<BarMemory, GroupMemory> {
 
   return {
     name: 'pixel',
-    shapes: new Set(['column']),
+    shapes: new Set(['column', 'area', 'stroke']),
     motion: {travel: DATA_TRAVEL, clock: 'frame'},
 
     init: () => ({rows: 0, falling: [], cooling: [], target: -1, primed: false}),
 
     step(mark, _state, m, ctx) {
+      if (mark.kind !== 'column') return false;
       const exact = Math.max(0, (mark.base - (mark.edge ?? mark.y)) / P);
       const whole = Math.floor(exact + 1e-6);
       const plotRows = Math.floor(ctx.plot.height / P);
@@ -135,9 +157,7 @@ export function pixel(): Material<BarMemory, GroupMemory> {
 
     stepGroup(marks, states, _memories, g, ctx) {
       g.time += ctx.dt;
-      // The light: the pointer, or the keyboard-focused bar's top.
-      const focused = states.findIndex((s: MarkState) => s.focused);
-      const source = ctx.pointer ?? (focused >= 0 ? {x: marks[focused].x + marks[focused].width / 2, y: marks[focused].y} : null);
+      const source = sourceOf(marks, states, ctx);
       if (source && !ctx.reduced) {
         const cell = `${Math.floor(source.x / P)},${Math.floor(source.y / P)}`;
         if (cell !== g.cell && g.time - g.last > L.every / 1000) {
@@ -156,12 +176,73 @@ export function pixel(): Material<BarMemory, GroupMemory> {
     paintGroup(marks, states, memories, _nodes, ctx: PaintContext, g) {
       const base = ctx.plot.y + ctx.plot.height;
       const plotRows = Math.floor(ctx.plot.height / P);
-      const focused = states.findIndex((s) => s.focused);
-      const source = ctx.pointer ?? (focused >= 0 ? {x: marks[focused].x + marks[focused].width / 2, y: marks[focused].y} : null);
+      const source = sourceOf(marks, states, ctx);
       const bars: ReactNode[] = [];
       const light: ReactNode[] = [];
+      /** The pointer's glow plus the ripples, quantised, at one pixel's centre. */
+      const lit = (cx: number, cy: number, key: string) => {
+        let v = 0;
+        if (source) {
+          const d = Math.hypot(cx - source.x, cy - source.y);
+          if (d < L.radius) v = L.near * (0.5 + 0.5 * Math.cos((Math.PI * d) / L.radius));
+        }
+        for (const w of g.waves) {
+          const age = g.time - w.t;
+          const off = Math.abs(Math.hypot(cx - w.x, cy - w.y) - L.speed * age);
+          if (off < L.ring) v += L.wave * (0.5 + 0.5 * Math.cos((Math.PI * off) / L.ring)) * (1 - (age / (L.life / 1000)) ** 2);
+        }
+        const q = (Math.round(Math.min(1, v) * L.steps) / L.steps) * L.ceiling;
+        if (q > 0) light.push(<rect key={key} x={cx - P / 2} y={cy - P / 2} width={P} height={P} fill={ctx.ramp.highlight} opacity={q} />);
+      };
+      const glowing = !!source || g.waves.length > 0;
+
+      // Lines: a stair-stepped pixel path over whole-pixel columns.
+      for (const mark of marks) {
+        if (mark.kind !== 'area' || !mark.points || mark.points.length < 2) continue;
+        const pts = mark.points;
+        const t = lineTones(ctx.ramp);
+        const per = Math.max(1, Math.round((pts[1][0] - pts[0][0]) / P));
+        const cols = (pts.length - 1) * per + 1;
+        const heights = Array.from({length: cols}, (_, c) => {
+          const i = Math.min(pts.length - 2, Math.floor(c / per));
+          const u = c / per - i;
+          const y = pts[i][1] + (pts[i + 1][1] - pts[i][1]) * u;
+          return Math.max(1, Math.round((base - y) / P));
+        });
+        const lo = heights.map((h) => h - 1);
+        const hi = heights.map((h) => h - 1);
+        const shade = heights.map(() => new Set<number>());
+        // Vertical runs between columns, split between the two neighbours.
+        for (let c = 0; c < cols - 1; c++) {
+          const a = heights[c];
+          const b = heights[c + 1];
+          const gap = Math.abs(b - a) - 1;
+          if (gap <= 0) continue;
+          if (b > a) {
+            hi[c] = Math.max(hi[c], a - 1 + Math.ceil(gap / 2));
+            lo[c + 1] = Math.min(lo[c + 1], b - 1 - Math.floor(gap / 2));
+          } else {
+            lo[c] = Math.min(lo[c], a - 1 - Math.floor(gap / 2));
+            hi[c + 1] = Math.max(hi[c + 1], b - 1 + Math.ceil(gap / 2));
+            for (let r = lo[c]; r < a - 1; r++) shade[c].add(r);
+            for (let r = b; r <= hi[c + 1]; r++) shade[c + 1].add(r);
+          }
+        }
+        const left = pts[0][0] - P / 2;
+        for (let c = 0; c < cols; c++) {
+          const x = left + c * P;
+          for (let r = 0; r <= hi[c]; r++) {
+            const y = base - (r + 1) * P;
+            const fill = r >= lo[c] ? (shade[c].has(r) ? t.lineShade : t.line) : c === 0 ? t.left : c === cols - 1 ? t.right : t.body;
+            bars.push(<rect key={`${mark.id}${c}-${r}`} x={x} y={y} width={P} height={P} fill={fill} />);
+            if (r === 0 && r < lo[c]) bars.push(<rect key={`${mark.id}${c}f`} x={x} y={y + P / 2} width={P} height={P / 2} fill={t.foot} />);
+            if (glowing) lit(x + P / 2, y + P / 2, `${mark.id}l${c}-${r}`);
+          }
+        }
+      }
 
       marks.forEach((mark, i) => {
+        if (mark.kind !== 'column') return;
         const m = memories[i];
         const hue = states[i].selected ? ctx.signal : ctx.ramp;
         const t = tones(hue);
@@ -185,28 +266,11 @@ export function pixel(): Material<BarMemory, GroupMemory> {
         });
 
         // The light over this bar's pixels.
-        if (!source && g.waves.length === 0) return;
+        if (!glowing) return;
         const cols = Math.max(1, Math.floor(mark.width / P));
         const x0 = mark.x + (mark.width - cols * P) / 2;
         const rows = settled + (hasPart ? 1 : 0);
-        for (let r = 0; r < rows; r++) {
-          for (let c = 0; c < cols; c++) {
-            const cx = x0 + c * P + P / 2;
-            const cy = base - r * P - P / 2;
-            let v = 0;
-            if (source) {
-              const d = Math.hypot(cx - source.x, cy - source.y);
-              if (d < L.radius) v = L.near * (0.5 + 0.5 * Math.cos((Math.PI * d) / L.radius));
-            }
-            for (const w of g.waves) {
-              const age = g.time - w.t;
-              const off = Math.abs(Math.hypot(cx - w.x, cy - w.y) - L.speed * age);
-              if (off < L.ring) v += L.wave * (0.5 + 0.5 * Math.cos((Math.PI * off) / L.ring)) * (1 - (age / (L.life / 1000)) ** 2);
-            }
-            const q = (Math.round(Math.min(1, v) * L.steps) / L.steps) * L.ceiling;
-            if (q > 0) light.push(<rect key={`${mark.id}l${r}-${c}`} x={cx - P / 2} y={cy - P / 2} width={P} height={P} fill={ctx.ramp.highlight} opacity={q} />);
-          }
-        }
+        for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) lit(x0 + c * P + P / 2, base - r * P - P / 2, `${mark.id}l${r}-${c}`);
       });
 
       return (

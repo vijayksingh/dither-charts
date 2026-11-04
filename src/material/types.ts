@@ -1,5 +1,5 @@
 import type {ReactNode} from 'react';
-import type {SpringConfig} from '../engine/spring';
+import type {TravelConfig} from '../engine/travel';
 
 /**
  * The material contract (ARCHITECTURE.md, revised after review). Shared types
@@ -67,8 +67,8 @@ export interface PaintContext {
 }
 
 export interface MotionPersonality {
-  /** Spring for geometry travel on data change. */
-  travel: SpringConfig;
+  /** How geometry travels on data change: the motion roles (engine/motion.ts). */
+  travel: TravelConfig;
   /**
    * What drives the material's own memory: 'tick' steps at 15fps (retro
    * payoffs), 'frame' every animation frame (liquids, springs). Default 'tick'.

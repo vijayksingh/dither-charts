@@ -1,6 +1,6 @@
 import type {ReactNode} from 'react';
 import {createDitherScale, type DitherScale} from '../dither';
-import {TRAVEL} from '../engine/spring';
+import {DATA_TRAVEL} from '../engine/travel';
 import type {Material, Mark, MarkState, PaintContext, Ramp} from './types';
 
 /* ─────────────────────────────────────────────────────────
@@ -76,7 +76,7 @@ export const dither: Material<DitherMemory> = {
   name: 'dither',
   // Columns are windows onto the light field; so is the area under a line, whose stroke is the lit edge.
   shapes: new Set(['column', 'area', 'stroke']),
-  motion: {travel: TRAVEL},
+  motion: {travel: DATA_TRAVEL},
 
   defs(ramp, pitch, prefix) {
     return (

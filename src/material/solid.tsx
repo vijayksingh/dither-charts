@@ -1,4 +1,4 @@
-import {TRAVEL} from '../engine/spring';
+import {DATA_TRAVEL} from '../engine/travel';
 import type {Material} from './types';
 
 /**
@@ -8,7 +8,7 @@ import type {Material} from './types';
 export const solid: Material = {
   name: 'solid',
   shapes: new Set(['column', 'area', 'stroke']),
-  motion: {travel: TRAVEL},
+  motion: {travel: DATA_TRAVEL},
   paint(mark, state, _memory, {ramp, signal, pitch}) {
     const hue = state.selected ? signal : ramp;
     if (mark.kind === 'area') return <path key={mark.id} d={mark.path} fill={hue.shadow} />;

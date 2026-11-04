@@ -63,7 +63,8 @@ function Line<T>({data, x, y, title, caption, unit = '', tickLabel, material = d
   const px = (i: number) => plot.x + i * step;
 
   // Each point's y travels; the line and area are rebuilt from them every frame.
-  const ys = useTravel(values.map((v) => vy(v)), {spring: material.motion.travel, enter: base});
+  // y grows upward: a smaller y is a rising value.
+  const ys = useTravel(values.map((v) => vy(v)), {config: material.motion.travel, enter: base, rising: (a, b) => b < a});
   const pts = values.map((_, i) => [px(i), Math.min(base, ys[i] ?? vy(values[i]))] as const);
   const line = pts.map(([px_, py], i) => `${i ? 'L' : 'M'}${px_} ${py}`).join('');
   const area = `${line}L${px(data.length - 1)} ${base}L${plot.x} ${base}Z`;

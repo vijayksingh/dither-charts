@@ -12,8 +12,10 @@ export type {TickFrame, TickNumberOptions, TickNumberProps} from './tick-number'
 export {currentTick, onFrame} from './clock';
 export {stepSprings, TRAVEL} from './engine/spring';
 export type {SpringConfig} from './engine/spring';
-export {createTravel, useTravel} from './engine/travel';
-export type {Travel} from './engine/travel';
+export {createTravel, useTravel, DATA_TRAVEL} from './engine/travel';
+export type {Travel, TravelConfig} from './engine/travel';
+export {MOTION, EASE, DURATION, bezier, staggerOf} from './engine/motion';
+export type {Timing, Ease} from './engine/motion';
 export {MotionModeContext, useMotionMode} from './engine/motion-mode';
 export type {MotionMode} from './engine/motion-mode';
 export {bandScale, linearScale} from './scales';

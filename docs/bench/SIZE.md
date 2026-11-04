@@ -30,3 +30,7 @@ The 2 KB per-material budget assumed a material paints one shape. Dither now pai
 ## New entry: gooey material, 3 KB (2026-11-04)
 
 Measured at 2.53 KB gzip. It covers four behaviours (morph, melt, bend and merge), the lit goo filter, and its own springs on the shared integrator. Its budget is 3 KB. A chart that uses only `solid` or `dither` doesn't pay for it.
+
+## The motion system joins every material (2026-11-04)
+
+Materials now move on shared timing roles (`engine/motion.ts`: a bezier solver plus roles, about 0.4 KB gzip). Each material's measurement includes it, though any chart pays for it only once. Measured: solid 884 B, dither 2.4 KB, gooey 3,002 B. The gooey budget is now 3.5 KB; every other budget is unchanged.

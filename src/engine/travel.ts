@@ -1,32 +1,48 @@
 import {useEffect, useRef, useSyncExternalStore} from 'react';
 import {onFrame} from '../clock';
-import {stepSprings, TRAVEL, type SpringConfig} from './spring';
+import {MOTION, retarget, staggerOf, tween, tweenDone, tweenValue, type Timing, type Tween} from './motion';
 import {useMotionMode} from './motion-mode';
 
 /**
  * One travel store per chart: every animated channel of every mark (a bar's
- * height, a point's y) lives in flat arrays and advances together on the page
- * clock. Subscribers get one snapshot per frame, so React commits the chart
- * once per frame instead of once per mark (review §3).
+ * height, a point's y) advances together on the page clock, and subscribers
+ * get one snapshot per frame, so React commits the chart once per frame
+ * instead of once per mark (review §3).
+ *
+ * Channels move on the motion roles (engine/motion.ts): a rising value takes
+ * `grow`, a falling one the faster `shrink`; neither overshoots, because data
+ * never draws past its value. Channels at rest start `stagger` apart, capped
+ * in total; a channel already moving retargets from where it is, no wait.
  */
+export interface TravelConfig {
+  grow: Timing;
+  shrink: Timing;
+  /** Stagger channels that start from rest (MOTION.stagger, capped). */
+  stagger: boolean;
+}
+
+export const DATA_TRAVEL: TravelConfig = {grow: MOTION.grow, shrink: MOTION.shrink, stagger: true};
+
 export interface Travel {
   /** Current values; read after a snapshot change. */
   readonly x: Float64Array;
-  /** Set targets. New channels start at `enter`; `cut` jumps without travel. */
-  set(targets: ArrayLike<number>, options?: {enter?: number; cut?: boolean}): void;
-  /** Swap the spring, e.g. when the chart's material changes. Takes effect next frame. */
-  configure(spring: SpringConfig): void;
+  /**
+   * Set targets. New channels start at `enter`; `cut` jumps without travel.
+   * `rising` says which direction is growth (default: larger is growth).
+   */
+  set(targets: ArrayLike<number>, options?: {enter?: number; cut?: boolean; rising?: (from: number, to: number) => boolean}): void;
+  /** Swap the timing, e.g. when the chart's material changes. */
+  configure(config: TravelConfig): void;
   /** Advance by dt seconds; returns true while moving. The page clock calls this; benchmarks may too. */
   step(dt: number): boolean;
   subscribe(listener: () => void): () => void;
   version(): number;
 }
 
-export function createTravel(spring: SpringConfig = TRAVEL, clock = true): Travel {
+export function createTravel(config: TravelConfig = DATA_TRAVEL, clock = true): Travel {
   let x = new Float64Array(0);
-  let v = new Float64Array(0);
-  let to = new Float64Array(0);
-  let config = spring;
+  let tweens: Tween[] = [];
+  let timing = config;
   let version = 0;
   let off: (() => void) | null = null;
   const listeners = new Set<() => void>();
@@ -39,35 +55,44 @@ export function createTravel(spring: SpringConfig = TRAVEL, clock = true): Trave
     get x() {
       return x;
     },
-    set(targets, {enter = 0, cut = false} = {}) {
+    set(targets, {enter = 0, cut = false, rising = (a: number, b: number) => b > a} = {}) {
       const n = targets.length;
-      if (n !== x.length) {
-        const nx = new Float64Array(n).fill(enter);
-        const nv = new Float64Array(n);
-        nx.set(x.subarray(0, Math.min(n, x.length)));
-        nv.set(v.subarray(0, Math.min(n, v.length)));
+      if (n !== tweens.length) {
+        tweens = Array.from({length: n}, (_, i) => tweens[i] ?? tween(enter));
+        const nx = new Float64Array(n);
+        tweens.forEach((w, i) => (nx[i] = tweenValue(w)));
         x = nx;
-        v = nv;
-        to = new Float64Array(n);
-      }
-      let changed = false;
-      for (let i = 0; i < n; i++) {
-        if (to[i] !== targets[i]) changed = true;
-        to[i] = targets[i];
       }
       if (cut) {
-        x.set(to);
-        v.fill(0);
+        tweens.forEach((w, i) => {
+          w.from = w.to = targets[i];
+          w.t = 1e9;
+          x[i] = targets[i];
+        });
         emit();
         return;
       }
+      const gap = timing.stagger ? staggerOf(n) / 1000 : 0;
+      let changed = false;
+      tweens.forEach((w, i) => {
+        if (w.to === targets[i]) return;
+        const up = rising(tweenValue(w), targets[i]);
+        // Opens stagger; closes go together and faster (transitions.dev §3.2).
+        retarget(w, targets[i], up ? timing.grow : timing.shrink, up ? i * gap : 0);
+        changed = true;
+      });
       if (changed && clock && !off) off = onFrame((dt) => travel.step(dt));
     },
     configure(next) {
-      config = next;
+      timing = next;
     },
     step(dt) {
-      const moving = stepSprings(x, v, to, dt, config);
+      let moving = false;
+      tweens.forEach((w, i) => {
+        w.t += dt;
+        x[i] = tweenValue(w);
+        if (!tweenDone(w)) moving = true;
+      });
       emit();
       if (!moving && off) {
         off();
@@ -95,18 +120,21 @@ export function createTravel(spring: SpringConfig = TRAVEL, clock = true): Trave
  * travel. The first render shows the targets themselves, so SSR and the rest
  * frame need no clock. Under reduced motion every change is a cut.
  */
-export function useTravel(targets: ArrayLike<number>, {spring = TRAVEL, enter = 0}: {spring?: SpringConfig; enter?: number} = {}): Float64Array {
+export function useTravel(
+  targets: ArrayLike<number>,
+  {config = DATA_TRAVEL, enter = 0, rising}: {config?: TravelConfig; enter?: number; rising?: (from: number, to: number) => boolean} = {},
+): Float64Array {
   const ref = useRef<Travel | null>(null);
   if (!ref.current) {
-    ref.current = createTravel(spring);
+    ref.current = createTravel(config);
     ref.current.set(targets, {cut: true});
   }
   const travel = ref.current;
-  travel.configure(spring);
+  travel.configure(config);
   const reduced = useMotionMode() === 'reduced';
   const key = Array.prototype.join.call(targets, ',');
   useEffect(() => {
-    travel.set(targets, {enter, cut: reduced});
+    travel.set(targets, {enter, cut: reduced, rising});
     // `key` stands for the target values.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, reduced, enter, travel]);

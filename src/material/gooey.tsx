@@ -1,37 +1,45 @@
 import type {ReactNode} from 'react';
-import {stepSprings, type SpringConfig} from '../engine/spring';
-import type {Mark, MarkState, Material, PaintContext} from './types';
+import {DURATION, EASE, MOTION, retarget, staggerOf, tween, tweenDone, tweenValue, type Timing, type Tween} from '../engine/motion';
+import {DATA_TRAVEL} from '../engine/travel';
+import type {Mark, Material, PaintContext} from './types';
 
 /* ─────────────────────────────────────────────────────────
  * GOOEY MATERIAL (docs/materials/GOOEY.md)
  *
  * Bars are drops of jelly. In a still frame they read as liquid by their
- * body: a light core glowing from inside, deepening toward the rim, a
- * faint top-left glint (one light, M-4), slightly translucent. All of it is
- * built on the MERGED goo silhouette, so necks and bridges glow the same.
+ * body: a light core glowing toward the top-left light (M-4), deepening to
+ * the rim, a faint glint, slightly translucent. It is all painted inward from
+ * the MERGED goo silhouette, so a neck or a travelling blob glows the same.
  * The readout and tooltip state the value; nothing is drawn on top.
  *
- * Layers: face (every bar but the selected one), signal (the selected bar,
- * the travelling blob, the drop).
+ * Motion follows the library roles (engine/motion.ts, docs/research/
+ * TRANSITIONS.md): data never overshoots, closes are faster than opens,
+ * hover in is direct and hover out springier, everything within budget.
  *
- * Behaviours (each an option, all on by default)
- *   morph   heads lead on a stiff spring; bodies follow on a soft one,
- *           GOOEY.stagger apart, so bars stretch, overshoot and settle
- *   melt    selection runs across the pool as a blob: the leading edge
- *           first, the trailing edge GOOEY.trailLag later; a drop left
- *           at the old bar pinches off over GOOEY.dropMelt
- *   bend    the active bar swells a little and its neighbours make room,
- *           leaning away as if displaced. The gap never closes, so nothing
- *           welds at rest.
- *   merge   only in motion: while anything travels a pool rises along the
- *           baseline and feet bridge into it; at rest it drains and the
- *           bars stand apart as drops
+ * DATA CHANGE, a bar grows (t = ms after its stagger slot)
+ *     0   head sets off on MOTION.grow, landing exactly on the value
+ *    70   body lets go, running 70ms shorter: a neck stretches, then closes
+ *   400   head and body land together; the landing beat starts
+ *   580   squash done: the head dipped GOOEY.land.dip px and widened
+ *         GOOEY.land.widen px, then recovered. It never rises past the value.
+ *   A shrinking bar moves as one, on the faster MOTION.shrink, no beat.
+ *
+ * SELECTION MOVES (melt)
+ *     0   a blob of the signal colour sets off from the old bar along the
+ *         baseline; its leading edge first
+ *    40   the trailing edge lets go
+ *   150   the new bar starts filling with the signal colour from the base
+ *   200   the drop left at the old bar has pinched off
+ *   290   blob arrives;  350  fill done
+ *
+ * HOVER (bend): the bar swells and its neighbours make room. In over
+ *   MOTION.hoverIn, out over MOTION.hoverOut (a little bounce). The gap
+ *   never closes, so nothing welds at rest.
  * ───────────────────────────────────────────────────────── */
 
 export const GOOEY = {
   blur: 6,            // px goo reach
   contrast: 18,       // alpha threshold slope; intercept = 0.5 - contrast × 5/12
-  pool: 6,            // px pool depth
   glint: [1.5, 2],    // px the top-left glint: from the left, from the top
   mid: 1.5,           // px the body colour is inset from the rim
   core: 4,            // px the light core is inset, then softened by `glow`
@@ -41,220 +49,214 @@ export const GOOEY = {
   lift: 'drop-shadow(0 3px 5px rgb(0 0 0 / 0.22))', // CSS, not SVG: cheap on Safari
   swell: 3,           // px the active bar widens
   lean: 1.5,          // px neighbours' heads lean away, making room
-  stagger: 40,        // ms between bars' bodies
-  trailLag: 35,       // ms the blob's trailing edge waits
-  dropMelt: 340,      // ms for the left-behind drop to pinch off
-  dropEnd: 0.35,      // the drop's final scale
-  blob: 14,           // px blob height above the pool
-  maxMarks: 60,       // above this, no filter: geometry only
+  lag: 70,            // ms the body lets go after the head
+  land: {dip: 3, widen: 2, duration: 180, peak: 0.3}, // the landing beat: decoration, inside MOTION.tail
+  blob: {height: 14, duration: DURATION.fast, trail: DURATION.stagger, fillAt: 0.6, fill: 200, drop: 200, dropEnd: 0.35},
+  maxMarks: 60,       // above this, no filter: plain shapes
 };
 
 export interface GooeyOptions {
+  /** Bodies lag their heads, then catch up. */
   morph?: boolean;
+  /** Selection runs between bars as a blob. */
   melt?: boolean;
+  /** The active bar swells; neighbours make room. */
   bend?: boolean;
-  merge?: boolean;
-  /** 0 (no overshoot) … 1 (very wobbly). Default 0.5. */
-  bounce?: number;
-  /** Ms between bars' bodies following. */
-  stagger?: number;
-}
-
-/** A spring whose overshoot follows `bounce`: damping ratio 1 at 0, 0.25 at 1. */
-const springOf = (stiffness: number, bounce: number): SpringConfig => ({stiffness, mass: 1, damping: 2 * Math.sqrt(stiffness) * (1 - 0.75 * bounce)});
-
-/** A one-channel spring: [position, velocity]. */
-type Channel = Float64Array;
-const channel = (x: number): Channel => Float64Array.of(x, 0);
-const MOVING = 0.01;
-function pull(c: Channel, to: number, dt: number, spring: SpringConfig): boolean {
-  const x = c.subarray(0, 1);
-  const v = c.subarray(1, 2);
-  return stepSprings(x, v, Float64Array.of(to), dt, spring);
+  /** A small squash when a growing bar lands. */
+  land?: boolean;
 }
 
 interface BarMemory {
-  body: Channel | null; // the body's top, following the head
-  edge: number;         // last exact value position, to detect changes
-  wait: number;         // seconds before the body sets off
-  swell: Channel;
-  lean: Channel;
-}
-
-interface Drop {
-  x: number;
-  w: number;
-  age: number;
+  body: Tween;
+  /** Seconds since landing; Infinity at rest. */
+  landed: number;
+  swell: Tween;
+  lean: Tween;
+  edge: number;
+  /** The last change grew the bar: it gets a landing beat when it arrives. */
+  grew: boolean;
 }
 
 interface GroupMemory {
   selected: number | null;
-  /** The travelling blob's left and right edges, and its lag. */
-  blob: {l: Channel; r: Channel; to: number; lag: number} | null;
-  drops: Drop[];
-  /** How far the signal colour has risen in the selected bar, 0..1. */
-  fill: Channel;
-  /** Pool level: rises while anything travels, drains at rest (merge). */
-  flow: Channel;
-  /** False until the first step: the first frame is the rest frame (SSR). */
+  blob: {l: Tween; r: Tween} | null;
+  drops: {x: number; w: number; age: number}[];
+  fill: Tween;
   primed: boolean;
 }
 
 const pill = (key: string, x: number, y: number, w: number, h: number, fill?: string) =>
   w > 0 && h > 0 ? <rect key={key} x={x} y={y} width={w} height={h} rx={Math.min(w, h) / 2} fill={fill} /> : null;
 
-export function gooey(options: GooeyOptions = {}): Material<BarMemory, GroupMemory> {
-  const {morph = true, melt = true, bend = true, merge = true, bounce = 0.5, stagger = GOOEY.stagger} = options;
-  const lead = springOf(560, bounce);
-  const trail = springOf(240, bounce);
-  const soft = springOf(300, bounce);
+const at = (timing: Timing, delay = 0): Timing & {delay: number} => ({...timing, delay});
+const step = (w: Tween, dt: number) => {
+  w.t += dt;
+  return !tweenDone(w);
+};
+/** The landing squash: up to 1 at `peak`, back to 0, over its duration. */
+const squash = (s: number) => {
+  const p = s / (GOOEY.land.duration / 1000);
+  if (p >= 1) return 0;
+  return p < GOOEY.land.peak ? EASE.smooth(p / GOOEY.land.peak) : 1 - EASE.inOut((p - GOOEY.land.peak) / (1 - GOOEY.land.peak));
+};
 
-  /** The liquid shapes of one bar, in face coordinates. */
-  function shapes(mark: Mark, m: BarMemory, key: string): ReactNode[] {
-    const swell = m.swell[0] * GOOEY.swell;
-    const lean = m.lean[0] * GOOEY.lean;
+export function gooey(options: GooeyOptions = {}): Material<BarMemory, GroupMemory> {
+  const {morph = true, melt = true, bend = true, land = true} = options;
+  const blobTiming: Timing = {duration: GOOEY.blob.duration, ease: EASE.smooth};
+
+  /** The liquid of one bar: body, the neck while the head runs ahead, the head. */
+  function shapes(mark: Mark, m: BarMemory, key: string, base = mark.base): ReactNode[] {
+    const beat = land ? squash(m.landed) : 0;
+    const swell = tweenValue(m.swell) * GOOEY.swell + beat * GOOEY.land.widen;
+    const lean = tweenValue(m.lean) * GOOEY.lean;
     const x = mark.x - swell / 2;
     const w = mark.width + swell;
-    const head = mark.y;
-    const body = Math.min(mark.base, m.body ? m.body[0] : head);
+    const head = mark.y + beat * GOOEY.land.dip;
+    const body = Math.min(base, Math.max(head, tweenValue(m.body)));
     const out: ReactNode[] = [];
-    // Body: from its (lagging) top to the base; the goo rounds and fuses it.
-    // Runs past the base; the clip flattens the feet onto the baseline.
-    out.push(pill(`${key}b`, x, body, w, mark.base - body + w));
-    // Growing: the head runs ahead of the body as a narrower neck.
+    // Body: runs past the base; the floor clip flattens the feet.
+    out.push(pill(`${key}b`, x, body, w, base - body + w));
     if (head < body - 1) out.push(pill(`${key}n`, x + w * 0.19 + lean, head, w * 0.62, body - head + w / 2));
-    // The head itself leans toward the active neighbour.
-    const top = Math.min(head, body);
-    out.push(pill(`${key}h`, x + lean, top, w, Math.min(w, mark.base - top)));
+    out.push(pill(`${key}h`, x + lean, head, w, Math.min(w, base - head)));
     return out;
   }
 
   return {
     name: 'gooey',
     shapes: new Set(['column']),
-    motion: {travel: lead, clock: 'frame'},
+    // Heads travel on the data roles: no overshoot, closes faster than opens.
+    motion: {travel: DATA_TRAVEL, clock: 'frame'},
 
-    init: (mark) => ({body: null, edge: mark.edge ?? mark.y, wait: 0, swell: channel(0), lean: channel(0)}),
+    init: (mark) => ({body: tween(mark.y), landed: Infinity, swell: tween(0), lean: tween(0), edge: mark.edge ?? mark.y, grew: false}),
 
-    step(mark, state, m, ctx) {
-      let moving = false;
-      if (!m.body || !morph || ctx.reduced) m.body = channel(mark.y);
-      else {
-        if (m.edge !== (mark.edge ?? mark.y)) {
-          m.edge = mark.edge ?? mark.y;
-          m.wait = (mark.index * stagger) / 1000;
-        }
-        if (m.wait > 0) {
-          m.wait -= ctx.dt;
-          moving = true;
-        } else if (pull(m.body, mark.y, ctx.dt, trail)) moving = true;
-        if (Math.abs(m.body[0] - mark.y) > 0.5) moving = true;
-      }
-      const swellTo = bend && state.active && !ctx.reduced ? 1 : 0;
-      if (ctx.reduced) m.swell[0] = swellTo;
-      else if (pull(m.swell, swellTo, ctx.dt, soft)) moving = true;
-      return moving;
-    },
+    // Everything is stepped as a group: the body's lag depends on its stagger slot.
+    step: () => false,
 
-    initGroup: () => ({selected: null, blob: null, drops: [], fill: channel(1), flow: channel(0), primed: false}),
+    initGroup: () => ({selected: null, blob: null, drops: [], fill: tween(1), primed: false}),
 
     stepGroup(marks, states, memories, g, ctx) {
+      const {dt, reduced} = ctx;
+      const gap = staggerOf(marks.length) / 1000;
       let moving = false;
       const active = states.findIndex((s) => s.active);
-      // Neighbours make room for the swelling bar: they lean away from it.
-      memories.forEach((m, i) => {
-        const to = bend && active >= 0 && Math.abs(i - active) === 1 && !ctx.reduced ? Math.sign(i - active) : 0;
-        if (ctx.reduced) m.lean[0] = to;
-        else if (pull(m.lean, to, ctx.dt, soft)) moving = true;
+
+      marks.forEach((mark, i) => {
+        const m = memories[i];
+        const edge = mark.edge ?? mark.y;
+        // Data: a growing body lets go GOOEY.lag after its head; a shrinking one moves with it.
+        if (edge !== m.edge) {
+          const grows = edge < m.edge;
+          if (!g.primed || reduced || !morph) m.body = tween(edge);
+          // Lets go late and runs shorter, so it lands with the head: the neck closes on arrival.
+          else if (grows) retarget(m.body, edge, {duration: MOTION.grow.duration - GOOEY.lag, ease: EASE.smooth}, i * gap + GOOEY.lag / 1000);
+          else retarget(m.body, edge, MOTION.shrink, 0);
+          m.landed = Infinity;
+          m.edge = edge;
+          m.grew = grows && g.primed && !reduced;
+        }
+        if (step(m.body, dt)) moving = true;
+        else if (m.grew && Math.abs(mark.y - edge) < 0.5) {
+          // Landed: start the beat once.
+          m.grew = false;
+          m.landed = 0;
+        }
+        if (m.landed !== Infinity) {
+          m.landed += dt;
+          if (land && squash(m.landed) > 0) moving = true;
+          else m.landed = Infinity;
+        }
+        // Bend: in direct, out springier; neighbours lean away to make room.
+        const swellTo = bend && active === i && !reduced ? 1 : 0;
+        const leanTo = bend && active >= 0 && Math.abs(i - active) === 1 && !reduced ? Math.sign(i - active) : 0;
+        retarget(m.swell, swellTo, swellTo ? MOTION.hoverIn : MOTION.hoverOut);
+        retarget(m.lean, leanTo, leanTo ? MOTION.hoverIn : MOTION.hoverOut);
+        if (step(m.swell, dt)) moving = true;
+        if (step(m.lean, dt)) moving = true;
       });
 
-      // Melt: selection travels as a blob across the pool.
+      // Melt: selection runs to the new bar as a blob; stages overlap.
       const sel = states.findIndex((s) => s.selected);
       const now = sel < 0 ? null : sel;
       if (now !== g.selected) {
         const from = g.selected === null ? null : marks[g.selected];
         const to = now === null ? null : marks[now];
-        if (!g.primed) {
-          g.fill = channel(1);
-        } else if (melt && !ctx.reduced && from && to) {
-          g.blob = {l: channel(from.x), r: channel(from.x + from.width), to: now!, lag: GOOEY.trailLag / 1000};
+        if (g.primed && melt && !reduced && from && to) {
+          const right = to.x > from.x;
+          const l = tween(from.x);
+          const r = tween(from.x + from.width);
+          const lead = at(blobTiming);
+          const trail = at(blobTiming, GOOEY.blob.trail / 1000);
+          retarget(l, to.x, lead, right ? trail.delay : 0);
+          retarget(r, to.x + to.width, lead, right ? 0 : trail.delay);
+          g.blob = {l, r};
           g.drops.push({x: from.x, w: from.width, age: 0});
-          g.fill = channel(0);
+          g.fill = tween(0);
+          retarget(g.fill, 1, {duration: GOOEY.blob.fill, ease: EASE.smooth}, (GOOEY.blob.duration * GOOEY.blob.fillAt) / 1000);
         } else {
           g.blob = null;
-          g.fill = channel(now !== null && melt && !ctx.reduced ? 0 : 1);
+          g.fill = tween(1);
         }
         g.selected = now;
       }
       g.primed = true;
       if (g.blob) {
-        const to = marks[g.blob.to];
-        const right = to.x > g.blob.l[0];
-        const [leadC, trailC] = right ? [g.blob.r, g.blob.l] : [g.blob.l, g.blob.r];
-        const [leadTo, trailTo] = right ? [to.x + to.width, to.x] : [to.x, to.x + to.width];
-        pull(leadC, leadTo, ctx.dt, lead);
-        if (g.blob.lag > 0) g.blob.lag -= ctx.dt;
-        else pull(trailC, trailTo, ctx.dt, trail);
-        moving = true;
-        if (Math.abs(g.blob.l[0] - to.x) < 1 && Math.abs(g.blob.r[0] - to.x - to.width) < 1) g.blob = null;
+        const a = step(g.blob.l, dt);
+        const b = step(g.blob.r, dt);
+        if (a || b) moving = true;
+        else g.blob = null;
       }
-      g.drops = g.drops.filter((d) => (d.age += ctx.dt) < GOOEY.dropMelt / 1000);
+      if (step(g.fill, dt)) moving = true;
+      g.drops = g.drops.filter((d) => (d.age += dt) < GOOEY.blob.drop / 1000);
       if (g.drops.length) moving = true;
-      // The signal rises from the pool once the blob has arrived.
-      if (g.selected !== null && !g.blob && pull(g.fill, 1, ctx.dt, soft)) moving = true;
-      // Merge: the pool rises while liquid travels and drains once it rests.
-      const travelling = !!g.blob || g.drops.length > 0 || marks.some((mark, i) => Math.abs(mark.y - (mark.edge ?? mark.y)) > 0.5 || Math.abs((memories[i].body?.[0] ?? mark.y) - mark.y) > 0.5);
-      const flowTo = merge && travelling && !ctx.reduced ? 1 : 0;
-      if (pull(g.flow, flowTo, ctx.dt, soft)) moving = true;
       return moving;
     },
 
     // The liquid is drawn as a group; the readout and tooltip state the value.
     paint: () => null,
 
-    paintGroup(marks, states, memories, nodes, ctx, g) {
+    paintGroup(marks, _states, memories, _nodes, ctx, g) {
       const {ramp, signal, plot} = ctx;
       const filtered = !ctx.reduced && marks.length <= GOOEY.maxMarks;
       const id = `${ctx.id}-goo`;
       const base = plot.y + plot.height;
-
-      const flow = Math.max(0, g.flow[0]);
-      const fill = Math.min(1, Math.max(0, g.fill[0]));
+      const fill = Math.min(1, Math.max(0, tweenValue(g.fill)));
       const level = (i: number) => {
-        const top = Math.min(marks[i].y, memories[i].body?.[0] ?? marks[i].y);
+        const top = Math.min(marks[i].y, tweenValue(memories[i].body));
         return base - (base - top) * fill;
       };
 
-      // The face draws every bar except the part the signal colour has risen into.
+      // The face draws every bar except where the signal colour has risen.
       const liquid: ReactNode[] = [];
       marks.forEach((mark, i) => {
         if (i !== g.selected) liquid.push(...shapes(mark, memories[i], mark.id));
-        else if (fill < 0.99) liquid.push(...shapes({...mark, base: level(i)}, memories[i], mark.id));
-      });
-      if (flow > 0.01) liquid.push(<rect key="pool" x={plot.x - GOOEY.pool} y={base - GOOEY.pool * flow} width={plot.width + 2 * GOOEY.pool} height={2 * GOOEY.pool * flow} rx={GOOEY.pool * flow} />);
-      // Signal: the selected bar's colour rising from the pool, the blob, the drops.
-      const sig: ReactNode[] = [];
-      if (g.selected !== null && marks[g.selected]) {
-        const mark = marks[g.selected];
-        const m = memories[g.selected];
-        sig.push(...shapes({...mark, y: level(g.selected)}, {...m, body: channel(level(g.selected))}, 'sel'));
-      }
-      if (g.blob) sig.push(pill('blob', g.blob.l[0], base - GOOEY.blob + GOOEY.pool, g.blob.r[0] - g.blob.l[0], GOOEY.blob));
-      g.drops.forEach((d, i) => {
-        const t = d.age / (GOOEY.dropMelt / 1000);
-        const s = 1 - (1 - GOOEY.dropEnd) * t;
-        const w = d.w * s;
-        const h = GOOEY.blob * s;
-        sig.push(pill(`drop${i}`, d.x + (d.w - w) / 2, base + GOOEY.pool - h, w, h));
+        else if (fill < 0.99) liquid.push(...shapes(mark, memories[i], mark.id, level(i)));
       });
 
-      // Feet stand flat on the baseline, or in the pool while it is up.
-      const floor = base + GOOEY.pool * flow;
-      const goo = (key: string, ramp: typeof ctx.ramp, children: ReactNode) => (
+      const sig: ReactNode[] = [];
+      if (g.selected !== null && marks[g.selected]) {
+        const i = g.selected;
+        const top = level(i);
+        sig.push(pill('sel', marks[i].x, top, marks[i].width, base - top + marks[i].width));
+        if (fill > 0.99) sig.push(...shapes(marks[i], memories[i], 'sel'));
+      }
+      if (g.blob) {
+        const l = tweenValue(g.blob.l);
+        const r = tweenValue(g.blob.r);
+        sig.push(pill('blob', Math.min(l, r), base - GOOEY.blob.height, Math.abs(r - l), GOOEY.blob.height + 8));
+      }
+      g.drops.forEach((d, i) => {
+        const t = d.age / (GOOEY.blob.drop / 1000);
+        const s = 1 - (1 - GOOEY.blob.dropEnd) * EASE.inOut(t);
+        const w = d.w * s;
+        const h = GOOEY.blob.height * s;
+        sig.push(pill(`drop${i}`, d.x + (d.w - w) / 2, base - h, w, h + 8));
+      });
+
+      const goo = (key: string, r: typeof ramp, children: ReactNode) => (
         // The lift is a CSS filter, so it wraps the SVG goo filter rather than replacing it.
         <g key={key} style={filtered ? {filter: GOOEY.lift} : undefined} opacity={GOOEY.opacity} clipPath={`url(#${id}-floor)`}>
-          {filtered && <Jelly id={`${id}-${key}`} plot={plot} ramp={ramp} />}
-          <g fill={ramp.body} filter={filtered ? `url(#${id}-${key})` : undefined}>
+          {filtered && <Jelly id={`${id}-${key}`} plot={plot} ramp={r} />}
+          <g fill={r.body} filter={filtered ? `url(#${id}-${key})` : undefined}>
             {children}
           </g>
         </g>
@@ -262,11 +264,10 @@ export function gooey(options: GooeyOptions = {}): Material<BarMemory, GroupMemo
       return (
         <g shapeRendering="auto">
           <clipPath id={`${id}-floor`}>
-            <rect x={plot.x - 40} y={plot.y - 40} width={plot.width + 80} height={floor - plot.y + 40} />
+            <rect x={plot.x - 40} y={plot.y - 40} width={plot.width + 80} height={base - plot.y + 40} />
           </clipPath>
           {goo('face', ramp, liquid)}
           {sig.length > 0 && goo('signal', signal, sig)}
-          {nodes}
         </g>
       );
     },

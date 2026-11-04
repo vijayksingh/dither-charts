@@ -71,7 +71,7 @@ function Bars<T>({data, x, y, title, caption, unit = '', tickLabel, material = d
   const targets = values.map((v) => base - vy(v));
 
   // Travel: one store for every bar, one commit per frame.
-  const heights = useTravel(targets, {spring: material.motion.travel});
+  const heights = useTravel(targets, {config: material.motion.travel});
 
   function markAt(i: number, h: number): Mark {
     return {id: `${id}-${i}`, kind: 'column', index: i, series: String(y), x: band(i), y: base - h, width: band.bandwidth, height: h, base, value: values[i], edge: base - targets[i]};

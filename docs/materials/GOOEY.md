@@ -83,3 +83,15 @@ The layer list below is the original design. The jelly filter replaced the rim-l
 
 - One filter per colour layer, with a tight `userSpaceOnUse` region.
 - The filter is off above 60 marks, under reduced motion and in forced colors. Shapes then render geometric (the spike's paths) so the chart still reads.
+
+## Motion revision (2026-11-04, after transitions.dev)
+
+The owner said the goo transitions didn't feel right and pointed to transitions.dev (`docs/research/TRANSITIONS.md`). Motion is now one library-wide system of roles (`src/engine/motion.ts`), and the gooey material maps onto it:
+
+- **Data never overshoots.** Heads travel on `MOTION.grow` (400ms, smooth-out) and land exactly on the value. The jelly comes from the body letting go 70ms late and catching up so both land together, then a 180ms landing squash: a 3px dip and 2px widen, below the value only.
+- **Closes are faster and plain.** A shrinking bar moves as one on `MOTION.shrink` (250ms), with no lag and no beat.
+- **Stagger** is 40ms per bar, capped at 280ms in total, and applies only to bars at rest. A retarget mid-flight continues from where the bar is.
+- **Melt** overlaps its stages in about 350ms: the blob crosses in 250ms with its trailing edge 40ms behind, the fill starts at 60% of the crossing and takes 200ms, and the drop pinches off in 200ms.
+- **Hover:** in over 200ms with no overshoot; out over 350ms with a 4% bounce.
+- **The pool is gone.** Merging happens only when the selection blob travels. The landing beat gives arrivals their weight instead (the owner's choice).
+- **Budget test** (`tests/motion.test.ts`): data arrives within `MOTION.budget` (700ms); decoration fits `MOTION.tail` (200ms); melt is at most 400ms.

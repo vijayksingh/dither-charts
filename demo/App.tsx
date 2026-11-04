@@ -36,7 +36,7 @@ const PERIODS = [
 ];
 
 const MATERIALS = {dither, solid, gooey: null};
-const BEHAVIOURS = ['morph', 'melt', 'bend', 'merge'] as const;
+const BEHAVIOURS = ['morph', 'melt', 'bend', 'land'] as const;
 const SHOWN_PALETTES: PaletteName[] = ['tide', 'ember', 'moss', 'iris', 'riso', 'phosphor'];
 const RAMPS = [...new Set(SHOWN_PALETTES.flatMap((p) => [p, SIGNAL[p]]))].map(ramp);
 
@@ -45,7 +45,7 @@ function ChartPage() {
   const [material, setMaterial] = useState<keyof typeof MATERIALS>('dither');
   const [palette, setPalette] = useState<PaletteName>('tide');
   const [kind, setKind] = useState<'bar' | 'line'>('bar');
-  const [behaviours, setBehaviours] = useState({morph: true, melt: true, bend: true, merge: true});
+  const [behaviours, setBehaviours] = useState({morph: true, melt: true, bend: true, land: true});
   // A material is an identity: rebuild it only when its options change.
   const goo = useMemo(() => gooey(behaviours), [behaviours]);
   const chosen = material === 'gooey' ? goo : MATERIALS[material];

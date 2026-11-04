@@ -1,4 +1,4 @@
-import {useId, useState} from 'react';
+import {useId, useMemo, useState} from 'react';
 import {useDialKit} from 'dialkit';
 import {createDitherScale, INK, palettes, type DitherScale} from '../src';
 import {FPS, useTicks} from '../src/clock';
@@ -18,18 +18,9 @@ const PALETTES = {ink: INK, ...palettes} as Record<string, readonly string[]>;
 
 const randomRows = () => Array.from({length: SPECIMEN.columns}, () => Math.round(SPECIMEN.rows * (0.1 + Math.random() * 0.9)));
 
-/**
- * A dissolving row only ever shows tone × k/spread, so registering those
- * fills up front keeps the defs complete when a single column re-renders.
- */
-function useDissolveScale(palette: readonly string[], pitch: number, tone: number, spread: number): DitherScale {
+function useScale(palette: readonly string[], pitch: number): DitherScale {
   const id = 'dc' + useId().replace(/[^a-zA-Z0-9]/g, '');
-  const scale = createDitherScale(id, palette, pitch);
-  for (let k = 0; k <= spread; k++) {
-    scale.fill(tone * (k / spread));
-    scale.fill(tone * (1 - k / spread));
-  }
-  return scale;
+  return useMemo(() => createDitherScale(id, palette, pitch), [id, palette, pitch]);
 }
 
 interface ColumnProps {
@@ -116,7 +107,7 @@ export function App() {
   );
   const {speed, spread, pitch, tone} = params;
   const palette = PALETTES[params.palette] ?? INK;
-  const scale = useDissolveScale(palette, pitch, tone, spread);
+  const scale = useScale(palette, pitch);
 
   const plotWidth = (columns * columnWidth + (columns - 1) * gap) * pitch;
   const plotHeight = rows * pitch + pitch;

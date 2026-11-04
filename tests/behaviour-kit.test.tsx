@@ -28,8 +28,8 @@ test('the specimen renders the clock and both dissolve views', () => {
 
 test('a growing value: the edge leads and density fills in behind it', () => {
   const grow = frames(0);
-  assert.deepEqual(grow[0], [{top: 12, level: 45}, {top: 12, level: 'edge'}]);
-  assert.deepEqual(grow.at(-1), [{top: 44, level: 45}, {top: 44, level: 'edge'}]);
+  assert.deepEqual(grow[0], [{top: 12, level: 44}, {top: 12, level: 'edge'}]);
+  assert.deepEqual(grow.at(-1), [{top: 44, level: 44}, {top: 44, level: 'edge'}]);
 
   const mid = grow[6];
   const edge = mid.at(-1)!;
@@ -45,6 +45,6 @@ test('a growing value: the edge leads and density fills in behind it', () => {
 test('a shrinking value takes as long and ends at the lower value', () => {
   const shrink = frames(1);
   assert.equal(shrink.length, frames(0).length);
-  assert.deepEqual(shrink[0], [{top: 44, level: 45}, {top: 44, level: 'edge'}]);
-  assert.deepEqual(shrink.at(-1), [{top: 12, level: 45}, {top: 12, level: 'edge'}]);
+  assert.deepEqual(shrink[0], [{top: 44, level: 44}, {top: 44, level: 'edge'}]);
+  assert.deepEqual(shrink.at(-1), [{top: 12, level: 44}, {top: 12, level: 'edge'}]);
 });

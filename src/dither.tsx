@@ -15,6 +15,14 @@ export const BAYER = [
 /** 65 coverage levels: level n turns on the n cells with the lowest thresholds. */
 export const LEVELS = 64;
 
+/**
+ * Charts quantise tone to 16 threshold bands (every 4th level) between two
+ * stops. A band is the unit of every tone change (B-1), and a palette has a
+ * small fixed set of patterns, so a scale can always render all of them.
+ */
+export const BANDS = 16;
+const STEP = LEVELS / BANDS;
+
 /** The icons' ink on real gaps: the default for accents and single series. */
 export const INK = ['transparent', 'currentColor'] as const;
 
@@ -29,7 +37,7 @@ export interface Tone {
 export function toTone(value: number, stops: number): Tone {
   const v = Math.min(1, Math.max(0, value)) * (stops - 1);
   const lo = Math.min(stops - 2, Math.floor(v));
-  return {lo, level: Math.round((v - lo) * LEVELS)};
+  return {lo, level: Math.round((v - lo) * BANDS) * STEP};
 }
 
 /** Round to the cell grid, so mark edges never cut a cell. */
@@ -53,32 +61,32 @@ function runs(level: number): [number, number, number][] {
 }
 
 export interface DitherScale {
-  /** A fill for a value in 0..1; registers its pattern. */
+  /** A fill for a value in 0..1. Pure: any value maps to a pattern defs() renders. */
   fill(value: number): string;
-  /** The <pattern> defs for every fill requested so far. Render after marks are computed. */
+  /** Every band's <pattern>, (stops - 1) x 15 of them. Render once per page or chart. */
   defs(): ReactElement;
 }
 
 /**
- * One per chart. Call fill() while computing marks, then render defs()
- * inside the same <svg>. Solid ends of the ramp skip the pattern entirely.
+ * Fills for one palette at one pitch. Solid ends of each segment use the
+ * stop color itself, so only the 15 partial bands per segment need patterns.
  */
 export function createDitherScale(id: string, palette: readonly string[], pitch = 2): DitherScale {
-  const used = new Map<string, Tone>();
   const key = (t: Tone) => `${id}-${t.lo}-${t.level}`;
+  const tones: Tone[] = [];
+  for (let lo = 0; lo < palette.length - 1; lo++) for (let b = 1; b < BANDS; b++) tones.push({lo, level: b * STEP});
   return {
     fill(value) {
       const t = toTone(value, palette.length);
       if (t.level === 0) return palette[t.lo];
       if (t.level === LEVELS) return palette[t.lo + 1];
-      used.set(key(t), t);
       return `url(#${key(t)})`;
     },
     defs() {
       const size = 8 * pitch;
       return (
         <defs>
-          {[...used].map(([k, t]) => (
+          {tones.map((t) => [key(t), t] as const).map(([k, t]) => (
             <pattern key={k} id={k} width={size} height={size} patternUnits="userSpaceOnUse">
               {palette[t.lo] !== 'transparent' && <rect width={size} height={size} fill={palette[t.lo]} />}
               <path

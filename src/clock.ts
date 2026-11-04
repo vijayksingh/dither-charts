@@ -54,6 +54,9 @@ function stopIfIdle() {
   }
 }
 
+/** The page clock's tick count; materials time their payoffs against it. */
+export const currentTick = () => tick;
+
 /** Listen to 15fps ticks; returns the unsubscribe. */
 export function onTick(listener: TickListener): () => void {
   ticks.add(listener);

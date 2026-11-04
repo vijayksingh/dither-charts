@@ -1,5 +1,16 @@
 import {useEffect, useState} from 'react';
-import {BarChart, type Day} from './prototypes/BarChart';
+import {BarChart} from '../src/charts/BarChart';
+import {ChartDefs} from '../src/material/defs';
+import {dither} from '../src/material/dither';
+import {solid} from '../src/material/solid';
+import {ramp, SIGNAL} from '../src/material/ramp';
+import type {PaletteName} from '../src/palettes';
+
+interface Day {
+  label: string;
+  short: string;
+  value: number;
+}
 import {KitSpecimen} from './KitSpecimen';
 import {Bench} from './Bench';
 
@@ -22,12 +33,33 @@ const PERIODS = [
   {caption: '9 – 22 Nov', days: fortnight(4, 9, 'Nov')},
 ];
 
+const MATERIALS = {dither, solid};
+const SHOWN_PALETTES: PaletteName[] = ['tide', 'ember', 'moss', 'iris', 'riso', 'phosphor'];
+const RAMPS = [...new Set(SHOWN_PALETTES.flatMap((p) => [p, SIGNAL[p]]))].map(ramp);
+
 function ChartPage() {
   const [period, setPeriod] = useState(1);
+  const [material, setMaterial] = useState<keyof typeof MATERIALS>('dither');
+  const [palette, setPalette] = useState<PaletteName>('tide');
   const {caption, days} = PERIODS[period];
   return (
+    <ChartDefs materials={Object.values(MATERIALS)} ramps={RAMPS}>
     <main className="dc page chart-page">
-      <BarChart days={days} title="Lessons completed" caption={caption} />
+      <div className="actions switches" role="group" aria-label="Material">
+        {(Object.keys(MATERIALS) as (keyof typeof MATERIALS)[]).map((m) => (
+          <button key={m} aria-pressed={material === m} onClick={() => setMaterial(m)}>
+            {m}
+          </button>
+        ))}
+      </div>
+      <div className="actions switches" role="group" aria-label="Palette">
+        {SHOWN_PALETTES.map((p) => (
+          <button key={p} aria-pressed={palette === p} onClick={() => setPalette(p)}>
+            {p}
+          </button>
+        ))}
+      </div>
+      <BarChart data={days} x="label" y="value" tickLabel={(d) => d.short} unit="lessons" title="Lessons completed" caption={caption} material={MATERIALS[material]} palette={palette} />
       <div className="actions">
         <button onClick={() => setPeriod(0)} disabled={period === 0}>
           ← Previous
@@ -37,6 +69,7 @@ function ChartPage() {
         </button>
       </div>
     </main>
+    </ChartDefs>
   );
 }
 

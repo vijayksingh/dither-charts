@@ -5,7 +5,7 @@
   "description": "Dithered SVG charts for React",
   "type": "module",
   "license": "MIT",
-  "sideEffects": false,
+  "sideEffects": ["*.css"],
   "main": "./dist/index.js",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",

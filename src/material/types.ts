@@ -1,0 +1,84 @@
+import type {ReactNode} from 'react';
+import type {SpringConfig} from '../engine/spring';
+
+/**
+ * The material contract (ARCHITECTURE.md, revised after review). Shared types
+ * name meaning only; no material's own vocabulary appears here.
+ */
+export type ShapeKind = 'column' | 'area' | 'stroke' | 'sector' | 'point' | 'cell' | 'ribbon';
+
+/** One mark's geometry in plot pixels. A column grows up from `base`. */
+export interface Mark {
+  id: string;
+  kind: ShapeKind;
+  index: number;
+  series: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  base: number;
+  value: number;
+}
+
+/** What a mark means right now. Each material decides what that looks like. */
+export interface MarkState {
+  active: boolean;   // pointer or keyboard is on it
+  focused: boolean;  // keyboard is on it (the a11y contract; active may also be true)
+  pressed: boolean;
+  selected: boolean;
+  disabled: boolean;
+  dimmed: boolean;   // another mark is active or selected
+}
+
+export const REST_STATE: MarkState = {active: false, focused: false, pressed: false, selected: false, disabled: false, dimmed: false};
+
+/** Five-stop ramp from a dither-family palette, deepest to brightest. */
+export interface Ramp {
+  name: string;
+  deep: string;
+  shadow: string;
+  body: string;
+  light: string;
+  highlight: string;
+  /** The stops in order, for patterns. */
+  stops: readonly string[];
+}
+
+export interface PaintContext {
+  /** Unique per chart, safe in SVG ids. */
+  id: string;
+  pitch: number;
+  ramp: Ramp;
+  /** The selection hue: a contrasting palette. */
+  signal: Ramp;
+  /** Ids of the shared defs for (material, palette, pitch). */
+  defs: (ramp: Ramp) => string;
+  plot: {x: number; y: number; width: number; height: number};
+  /** The page clock's tick count. */
+  tick: number;
+  reduced: boolean;
+}
+
+export interface MotionPersonality {
+  /** Spring for geometry travel on data change. */
+  travel: SpringConfig;
+}
+
+export interface Material<M = unknown> {
+  name: string;
+  shapes: ReadonlySet<ShapeKind>;
+  /** Shared patterns or filters for one ramp at one pitch; `prefix` is their id prefix. */
+  defs?(ramp: Ramp, pitch: number, prefix: string): ReactNode;
+  /** Per-mark memory. */
+  init?(mark: Mark): M;
+  /**
+   * Advance memory to this frame, in place. Returns true while the mark still
+   * has something to animate; false lets the chart release the clock.
+   */
+  step?(mark: Mark, state: MarkState, memory: M, ctx: PaintContext): boolean;
+  paint(mark: Mark, state: MarkState, memory: M, ctx: PaintContext): ReactNode;
+  /** Wraps every mark's nodes: shared surfaces, clips, bridges. */
+  paintGroup?(marks: readonly Mark[], states: readonly MarkState[], memories: readonly M[], nodes: ReactNode, ctx: PaintContext): ReactNode;
+  motion: MotionPersonality;
+}

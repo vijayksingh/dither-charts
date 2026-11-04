@@ -63,6 +63,8 @@ export interface PaintContext {
   tick: number;
   /** Seconds since the last paint, capped; 0 on the first. For frame-clocked materials. */
   dt: number;
+  /** The pointer over the plot, in SVG px; null when it is elsewhere. */
+  pointer?: {x: number; y: number} | null;
   reduced: boolean;
 }
 

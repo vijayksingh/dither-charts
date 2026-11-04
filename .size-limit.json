@@ -55,6 +55,17 @@
     "limit": "3.5 KB"
   },
   {
+    "name": "pixel material",
+    "path": "dist/index.js",
+    "import": "{ pixel }",
+    "ignore": [
+      "react",
+      "react/jsx-runtime"
+    ],
+    "gzip": true,
+    "limit": "3 KB"
+  },
+  {
     "name": "everything",
     "path": "dist/index.js",
     "import": "*",

@@ -1,4 +1,4 @@
-import {useId, useMemo} from 'react';
+import {useId, useMemo, useState} from 'react';
 import {useCursor} from '../behaviour/cursor';
 import {currentTick} from '../clock';
 import {usePaint} from '../material/paint';
@@ -60,6 +60,8 @@ function Bars<T>({data, x, y, title, caption, unit = '', tickLabel, material = d
   const ownDefs = useMissingDefs(material, [ramp, signal], pitch);
 
   const {active, focused, selected, point, toggle, plotProps} = useCursor({data, selected: selectedProp, defaultSelected, onSelectedChange});
+  // Where the pointer is over the plot, for materials that respond to it (pixel light).
+  const [pointer, setPointer] = useState<{x: number; y: number} | null>(null);
 
   // Scales and target geometry.
   const {barWidth, gap, plotHeight, axisWidth, labelHeight, headroom} = LAYOUT;
@@ -86,6 +88,7 @@ function Bars<T>({data, x, y, title, caption, unit = '', tickLabel, material = d
     plot,
     tick: currentTick(),
     reduced,
+    pointer,
   };
 
   const marks = data.map((_, i) => markAt(i, Math.max(0, heights[i] ?? targets[i])));
@@ -109,7 +112,17 @@ function Bars<T>({data, x, y, title, caption, unit = '', tickLabel, material = d
       keys="Use arrow keys to move between bars, Enter to select."
       live={active !== null ? `${name(active)}: ${values[active]} ${unit}${selected === active ? ', selected' : ''}`.replace(/ ,/, ',') : ''}
     >
-        <svg width={width} height={base + labelHeight} shapeRendering="crispEdges" aria-hidden>
+        <svg
+          width={width}
+          height={base + labelHeight}
+          shapeRendering="crispEdges"
+          aria-hidden
+          onPointerMove={(e) => {
+            const r = e.currentTarget.getBoundingClientRect();
+            setPointer({x: e.clientX - r.left, y: e.clientY - r.top});
+          }}
+          onPointerLeave={() => setPointer(null)}
+        >
           {ownDefs}
           <YGrid scale={vy} x={axisWidth} width={width - axisWidth} />
           {painted}

@@ -9,7 +9,7 @@ import type {PaletteName} from '../src/palettes';
  * at 60fps and draws frames side by side, so motion can be inspected without
  * a live browser clock (the agreed review method, 2026-11-04).
  */
-const FILM = {bars: 7, width: 16, gap: 8, height: 100, pad: 10, dt: 1 / 60};
+const FILM = {bars: 7, width: 24, gap: 12, height: 112, pad: 10, dt: 1 / 60};
 
 interface Scenario {
   name: string;
@@ -28,7 +28,7 @@ const B = [70, 35, 85, 50, 65, 20, 75];
 export const SCENARIOS: Scenario[] = [
   {name: 'data change', ms: 900, every: 50, from: A, to: B, states: () => []},
   {name: 'selection moves 1 → 5', ms: 450, every: 30, from: B, to: B, states: (t) => B.map((_, i) => ({selected: i === (t < 1 ? 1 : 5)}))},
-  {name: 'hover in, out at 300ms', ms: 700, every: 50, from: B, to: B, states: (t) => B.map((_, i) => ({active: i === 3 && t < 300}))},
+  {name: 'hover in, out at 300ms', ms: 700, every: 50, from: B, to: B, states: (t) => B.map((_, i) => ({active: i === 3 && t < 300, focused: i === 3 && t < 300}))},
 ];
 
 function film(material: Material<any, any>, scenario: Scenario, palette: PaletteName): {t: number; node: ReactNode}[] {

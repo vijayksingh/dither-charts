@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Pixel prototypes · round 3 (archived)</title>
+<style>
+  /*
+   * Pixel material, round 2. Owner feedback on round 1: "there is no
+   * pixelation anywhere". Brief now: pixelation is the FIRST thing you read,
+   * at a visible pixel size; taste comes from a muted palette, one light from
+   * the top-left (M-4) and clean craft, never from making pixels invisible.
+   * Every bar sits on one 8px grid: 3 pixels wide, values snapped to whole
+   * pixels, a part pixel on top for the remainder.
+   */
+  :root {
+    --ground: #121110;
+    --ink: #ece6da;
+    --label: color-mix(in oklab, var(--ink) 62%, transparent);
+    --rule: color-mix(in oklab, var(--ink) 18%, transparent);
+    --grid: color-mix(in oklab, var(--ink) 7%, transparent);
+    --t0: #07121f; --t1: #123257; --t2: #2a6c9e; --t3: #79c2d6; --t4: #e3f5ef;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--ground); color: var(--ink); font: 14px/1.5 ui-sans-serif, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  main { max-width: 1160px; margin: 0 auto; padding: 48px 16px 96px; }
+  h1 { font-size: 15px; font-weight: 600; margin: 0 0 4px; }
+  .lede { color: var(--label); margin: 0 0 40px; max-width: 70ch; }
+  .lede a { color: var(--ink); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(520px, 1fr)); gap: 48px 40px; }
+  figure { margin: 0; }
+  figcaption { display: flex; gap: 10px; align-items: baseline; margin-bottom: 14px; }
+  figcaption b { font: 500 12px ui-monospace, 'SF Mono', Menlo, monospace; letter-spacing: .02em; }
+  figcaption span { color: var(--label); font-size: 12px; }
+  svg { display: block; overflow: visible; }
+  text { font: 10px ui-monospace, 'SF Mono', Menlo, monospace; fill: var(--label); }
+  .bar { cursor: crosshair; }
+  .bar .hl { display: none; } /* replaced by pointer light */
+  .light rect { pointer-events: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Pixel material · round 3 · detailing pixel-art bars</h1>
+  <p class="lede">Pixels you can see at reading size: an 8px grid, every bar 3 pixels wide, values in whole pixels, with a part pixel for the remainder. Same muted tide palette and top-left light as the dither bars. Move the pointer across a chart: the pixels near it light up, and light ripples out through the grid in waves. Each study changes one craft detail against the current version; the last combines them. (<a href="pixel-r2.html">Round 2</a> · <a href="pixel-r1.html">Round 1</a>)</p>
+  <div class="grid" id="grid"></div>
+</main>
+<script>
+  const DATA = [31, 23, 20, 32, 48, 23, 17, 28, 30, 36, 31, 18, 6, 11];
+  const DAYS = 'MTWTFSSMTWTFSS';
+  const P = 8, COLS = 3, GAPC = 2, ROWS = 22, MAX = 60, AXIS = 32, TOP = 12;
+  const W = COLS * P, GAP = GAPC * P, H = ROWS * P;
+  const C = (n) => `var(--t${n})`;
+  const x0 = AXIS + P;
+  const xAt = (i) => x0 + i * (W + GAP);
+  const width = xAt(DATA.length - 1) + W + P;
+  const base = TOP + H;
+  const yv = (v) => base - (v / MAX) * H;
+  /** Whole pixels and the part pixel for a value. */
+  const cells = (v) => { const exact = (v / MAX) * ROWS; const whole = Math.floor(exact); return {whole, part: exact - whole}; };
+  const px = (x, y, fill, extra = '') => `<rect x="${x}" y="${y}" width="${P}" height="${P}" fill="${fill}" ${extra}/>`;
+  /** The part pixel: a shorter, crisp pixel sitting on the stack (never a faded one). */
+  const partPx = (x, y, fill, part, w = P, inset = 0) => { const h = Math.max(2, Math.round(P * part / 2) * 2); return `<rect x="${x + inset}" y="${y + P - h + inset}" width="${w - 2 * inset}" height="${h - 2 * inset}" fill="${fill}"/>`; };
+  const mix = (a, b, pct) => `color-mix(in oklab, ${C(a)}, ${C(b)} ${pct}%)`;
+
+  function chrome() {
+    let s = '';
+    for (const t of [0, 20, 40, 60]) {
+      s += `<rect x="${AXIS}" y="${Math.round(yv(t))}" width="${width - AXIS}" height="1" fill="var(${t ? '--grid' : '--rule'})"/>`;
+      s += `<text x="${AXIS - 8}" y="${yv(t) + 3}" text-anchor="end">${t}</text>`;
+    }
+    DATA.forEach((_, i) => (s += `<text x="${xAt(i) + W / 2}" y="${base + 15}" text-anchor="middle">${DAYS[i]}</text>`));
+    return s;
+  }
+
+  /** Walk a bar's pixels: row 0 at the base. The part pixel row is `whole`. */
+  function bar(i, v, paint, hover) {
+    const {whole, part} = cells(v);
+    let s = '';
+    for (let r = 0; r < whole; r++) for (let c = 0; c < COLS; c++) s += paint(xAt(i) + c * P, base - (r + 1) * P, r, c, whole, false);
+    if (part > 0.05) for (let c = 0; c < COLS; c++) s += paint(xAt(i) + c * P, base - (whole + 1) * P, whole, c, whole, part);
+    const rows = whole + (part > 0.05 ? 1 : 0);
+    return `<g class="bar">${s}${hover ? hover(xAt(i), base - rows * P, rows) : ''}</g>`;
+  }
+
+  /* 1 · Pixel-art bars: shaded by pixel-art rules, kept calm. Left column
+     a step lighter, right column a step darker, a lit top row whose corner
+     pixels are dropped to read round, a darker foot. The part pixel sits on
+     top as a shorter pixel, full width. */
+  function art() {
+    const COL = [mix(2, 3, 30), C(2), mix(2, 1, 45)];
+    return DATA.map((v, i) => bar(i, v, (x, y, r, c, whole, part) => {
+      if (part) return partPx(x, y, mix(2, 3, 55), part);
+      if (r === whole - 1) return c === 1 ? px(x, y, mix(2, 3, 60)) : px(x, y, mix(2, 3, 60), 'opacity=".5"');
+      return px(x, y, r === 0 ? mix(2, 1, 55) : COL[c]);
+    }, (x, y, rows) => `<rect class="hl" x="${x}" y="${y}" width="${W}" height="${rows * P}" fill="${C(4)}" opacity=".1"/>`)).join('');
+  }
+
+  /* 2 · Tiles: every pixel a tile with a fine grout line; the tone steps
+     lighter toward the top in whole tiles. Reads as mosaic, not screen. */
+  function tiles() {
+    return DATA.map((v, i) => bar(i, v, (x, y, r, c, whole, part) => {
+      const t = (r + 1) / Math.max(1, whole);
+      if (part) return partPx(x, y, mix(2, 3, 70), part, P, 0.5);
+      const fill = t > 0.85 ? mix(2, 3, 70) : t > 0.35 ? C(2) : mix(2, 1, 50);
+      return `<rect x="${x + 0.5}" y="${y + 0.5}" width="${P - 1}" height="${P - 1}" rx="1" fill="${fill}"/>`;
+    }, (x, y, rows) => `<rect class="hl" x="${x}" y="${y}" width="${W}" height="${rows * P}" fill="${C(4)}" opacity=".14"/>`)).join('');
+  }
+
+  /* 3 · Pixel-rounded bars: flat bars whose top corners step in by one
+     pixel, the way pixel UIs round a rectangle. A lit top row, nothing else.
+     The part pixel is a shorter top row. */
+  function rounded() {
+    return DATA.map((v, i) => {
+      const {whole, part} = cells(v);
+      const x = xAt(i);
+      const topRow = part > 0.05 ? whole : whole - 1;
+      const tip = base - (topRow + 1) * P;
+      let s = whole > 1 ? `<rect x="${x}" y="${base - (whole - 1) * P}" width="${W}" height="${(whole - 1) * P}" fill="${C(2)}"/>` : '';
+      if (part > 0.05) {
+        s += whole ? `<rect x="${x}" y="${base - whole * P}" width="${W}" height="${P}" fill="${C(2)}"/>` : '';
+        s += partPx(x + P, tip, mix(2, 3, 60), part, P);
+      } else if (whole) {
+        s += px(x + P, tip, mix(2, 3, 60));
+        s += `<rect x="${x}" y="${tip + P / 2}" width="${P}" height="${P / 2}" fill="${C(2)}"/><rect x="${x + 2 * P}" y="${tip + P / 2}" width="${P}" height="${P / 2}" fill="${C(2)}"/>`;
+      }
+      s += `<rect class="hl" x="${x}" y="${tip}" width="${W}" height="${base - tip}" fill="${C(4)}" opacity=".1"/>`;
+      return `<g class="bar">${s}</g>`;
+    }).join('');
+  }
+
+  /* 5 · Big dither: the library's own ordered dither at a chunky 4px pixel,
+     light rising toward the value. The dither family, pixelated. */
+  const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  function bigDither() {
+    const Q = 4;
+    return DATA.map((v, i) => {
+      const {whole, part} = cells(v);
+      const h = (whole + part) * P;
+      const top = base - h;
+      let s = `<rect x="${xAt(i)}" y="${top}" width="${W}" height="${h}" fill="${mix(2, 1, 50)}"/>`;
+      for (let yy = base - Q; yy >= top - 0.01; yy -= Q) {
+        for (let xx = 0; xx < W; xx += Q) {
+          // Light relative to this bar: dense near its top-left, sparse at its foot.
+          const tone = 0.2 + 0.8 * (1 - (yy - top) / Math.max(h, Q)) * (1 - 0.3 * (xx / W));
+          const b = BAYER4[((yy / Q) % 4 + 4) % 4 * 4 + (xx / Q) % 4] / 16;
+          if (tone > b) s += `<rect x="${xAt(i) + xx}" y="${Math.max(yy, top)}" width="${Q}" height="${Math.min(Q, yy + Q - top)}" fill="${tone > 0.8 && b < 0.4 ? mix(2, 3, 65) : C(2)}"/>`;
+        }
+      }
+      s += `<rect class="hl" x="${xAt(i)}" y="${top}" width="${W}" height="${h}" fill="${C(4)}" opacity=".12"/>`;
+      return `<g class="bar">${s}</g>`;
+    }).join('');
+  }
+
+  /* ── Round 3: detail studies of pixel-art bars ──────────────────
+   * Critique of the current version:
+   *   corners   dropped at 50% opacity: muddy, neither there nor gone
+   *   shading   three flat columns with hard seams
+   *   ground    the bars float: nothing touches the baseline
+   *   glint     no specular pixel, so the form doesn't read as lit
+   *   surface   each 8px pixel is flat; there's room for a 1px bevel
+   * Every study keeps the same palette, grid and light from the top-left.
+   */
+  const H4 = P / 2; // a sub-pixel: half a pixel, for detailing only
+  const sub = (x, y, fill, w = H4, h = H4, extra = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" ${extra}/>`;
+  const LIT = mix(2, 3, 60), LEFT = mix(2, 3, 30), MID = C(2), RIGHT = mix(2, 1, 45), FOOT = mix(2, 1, 55);
+
+  /** A pixel-art bar with each detail switchable. */
+  function artBar(opts) {
+    return DATA.map((v, i) => {
+      const {whole, part} = cells(v);
+      const x0 = xAt(i);
+      const rows = whole + (part > 0.05 ? 1 : 0);
+      const topRow = rows - 1;
+      let s = '';
+      // Contact shadow: the bar's shadow falls to the right along the ground.
+      if (opts.ground && rows) s += sub(x0 + W, base - H4, mix(1, 0, 40), P, H4, 'opacity=".55"');
+      for (let r = 0; r < rows; r++) {
+        const y = base - (r + 1) * P;
+        const isTop = r === topRow;
+        const isPart = isTop && part > 0.05;
+        for (let c = 0; c < COLS; c++) {
+          const x = x0 + c * P;
+          if (isTop) {
+            const corner = c !== 1;
+            const fill = LIT;
+            const hgt = isPart ? Math.max(2, Math.round(P * part / 2) * 2) : P;
+            const yy = y + P - hgt;
+            if (corner && opts.cleanCorners) {
+              // Pixel rounding: the whole top row is lit; only the outer half-pixel corner is dropped.
+              const outer = c === 0 ? x : x + H4;
+              const inner = c === 0 ? x + H4 : x;
+              s += `<rect x="${inner}" y="${yy}" width="${H4}" height="${hgt}" fill="${fill}"/>`;
+              if (hgt > H4) s += `<rect x="${outer}" y="${yy + H4}" width="${H4}" height="${hgt - H4}" fill="${fill}"/>`;
+            } else if (corner) s += `<rect x="${x}" y="${yy}" width="${P}" height="${hgt}" fill="${fill}" opacity=".5"/>`;
+            else s += `<rect x="${x}" y="${yy}" width="${P}" height="${hgt}" fill="${fill}"/>`;
+            continue;
+          }
+          const fill = r === 0 && !opts.cleanCorners ? FOOT : [LEFT, MID, RIGHT][c];
+          s += px(x, y, fill);
+          // A half-pixel foot, not a whole dark row (a whole row reads as a stacked segment).
+          if (r === 0 && opts.cleanCorners) s += sub(x, y + H4, FOOT, P, H4);
+          // Dithered seams: a sub-pixel checker carries each column into the next.
+          if (opts.dither && r > 0) {
+            const odd = r % 2;
+            if (c === 1) s += sub(x, y + odd * H4, LEFT);
+            if (c === 2) s += sub(x, y + (1 - odd) * H4, MID);
+          }
+          // Sub-pixel bevel: a lit top edge and a shaded bottom edge on every pixel.
+          if (opts.bevel) s += sub(x, y, C(4), P, 1, 'opacity=".09"') + sub(x, y + P - 1, C(0), P, 1, 'opacity=".18"');
+        }
+      }
+      // The glint: one bright sub-pixel where the light first lands.
+      if (opts.glint && rows) s += sub(x0 + P, base - rows * P + (part > 0.05 ? P - Math.max(2, Math.round(P * part / 2) * 2) : 0), C(4), H4, H4, 'opacity=".85"');
+      return `<g class="bar">${s}</g>`;
+    }).join('');
+  }
+
+  const VARIANTS = [
+    ['Current', 'round 2 as it is: the baseline', () => artBar({})],
+    ['Clean corners', 'pixel-rounded: the outer half-pixel of each top corner dropped; a half-pixel foot', () => artBar({cleanCorners: true})],
+    ['Glint', 'one bright sub-pixel where the light lands', () => artBar({cleanCorners: true, glint: true})],
+    ['Dithered seams', 'a sub-pixel checker carries each column into the next', () => artBar({cleanCorners: true, dither: true})],
+    ['Bevel + ground', 'a 1px bevel on every pixel; a contact shadow on the ground', () => artBar({cleanCorners: true, bevel: true, ground: true})],
+    ['All together', 'clean corners, glint, dithered seams, bevel, ground', () => artBar({cleanCorners: true, glint: true, dither: true, bevel: true, ground: true})],
+  ];
+
+  document.getElementById('grid').innerHTML = VARIANTS.map(([name, note, draw], k) => `
+    <figure>
+      <figcaption><b>${k + 1} · ${name}</b><span>${note}</span></figcaption>
+      <svg width="${width}" height="${base + 22}" shape-rendering="crispEdges" data-cell="${P}">${chrome()}${draw()}<g class="light"></g></svg>
+    </figure>`).join('');
+
+  /* ─────────────────────────────────────────────────────────
+   * POINTER LIGHT
+   *
+   * The pointer is a light, and the pixels are what it lights. Every pixel
+   * inside a bar gets an overlay cell whose brightness is recomputed each
+   * frame from two sources:
+   *   near   pixels within LIGHT.radius of the pointer glow, falling off
+   *   waves  each time the pointer enters a new pixel, a ring of light
+   *          spreads out through the whole grid at LIGHT.speed, LIGHT.ring
+   *          wide, fading over LIGHT.life
+   * Brightness is quantised to LIGHT.steps levels, so the light is pixelated
+   * too. Under reduced motion only the near glow remains: no waves.
+   * ───────────────────────────────────────────────────────── */
+  const LIGHT = {
+    // Toned down (owner, round 3): a soft shimmer, not a flash.
+    radius: 24,      // px: how far the pointer's own glow reaches
+    near: 0.45,      // brightness at the pointer
+    speed: 200,      // px/s a wave travels
+    ring: 9,         // px: a wave's width
+    wave: 0.14,      // a wave's brightness
+    life: 450,       // ms a wave lasts
+    every: 220,      // ms: at most one new wave this often
+    steps: 6,        // brightness levels: enough that a gentle wave still registers
+    ceiling: 0.5,    // the brightest a lit pixel gets
+  };
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  document.querySelectorAll('figure svg').forEach((svg) => {
+    const cell = +svg.dataset.cell;
+    const layer = svg.querySelector('.light');
+    // One overlay cell per grid pixel inside each bar.
+    const cells = [];
+    svg.querySelectorAll('.bar').forEach((bar) => {
+      const b = bar.getBBox();
+      for (let y = Math.floor(b.y / cell) * cell; y < b.y + b.height - 0.5; y += cell) {
+        for (let x = b.x; x < b.x + b.width - 0.5; x += cell) {
+          const r = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+          r.setAttribute('x', x); r.setAttribute('y', Math.max(y, b.y)); r.setAttribute('width', cell); r.setAttribute('height', Math.min(cell, y + cell - b.y));
+          r.setAttribute('fill', 'var(--t4)'); r.setAttribute('opacity', '0');
+          layer.appendChild(r);
+          cells.push({r, cx: x + cell / 2, cy: y + cell / 2, o: 0});
+        }
+      }
+    });
+
+    let pointer = null, lastCell = '', lastWave = 0, frame = 0;
+    const waves = [];
+    const toLocal = (e) => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); };
+
+    function draw(now) {
+      frame = 0;
+      for (let k = waves.length - 1; k >= 0; k--) if (now - waves[k].t > LIGHT.life) waves.splice(k, 1);
+      let alive = false;
+      for (const c of cells) {
+        let v = 0;
+        if (pointer) {
+          const d = Math.hypot(c.cx - pointer.x, c.cy - pointer.y);
+          if (d < LIGHT.radius) v = LIGHT.near * (1 - d / LIGHT.radius) ** 2;
+        }
+        for (const w of waves) {
+          const age = (now - w.t) / 1000;
+          const d = Math.hypot(c.cx - w.x, c.cy - w.y);
+          const off = Math.abs(d - LIGHT.speed * age);
+          if (off < LIGHT.ring) v += LIGHT.wave * (1 - off / LIGHT.ring) * (1 - age / (LIGHT.life / 1000));
+        }
+        const q = (Math.round(Math.min(1, v) * LIGHT.steps) / LIGHT.steps) * LIGHT.ceiling;
+        if (q !== c.o) { c.r.setAttribute('opacity', q); c.o = q; }
+        if (q > 0) alive = true;
+      }
+      if (waves.length || alive) frame = requestAnimationFrame(draw);
+    }
+    const kick = () => { if (!frame) frame = requestAnimationFrame(draw); };
+
+    svg.addEventListener('pointermove', (e) => {
+      pointer = toLocal(e);
+      const key = `${Math.floor(pointer.x / cell)},${Math.floor(pointer.y / cell)}`;
+      const now = performance.now();
+      if (!reduced && key !== lastCell && now - lastWave > LIGHT.every) {
+        waves.push({x: pointer.x, y: pointer.y, t: now});
+        lastWave = now;
+      }
+      lastCell = key;
+      kick();
+    });
+    svg.addEventListener('pointerleave', () => { pointer = null; kick(); });
+  });
+</script>
+</body>
+</html>

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Pixel prototypes · round 3</title>
+<title>Pixel material · pixel-art bars</title>
 <style>
   /*
    * Pixel material, round 2. Owner feedback on round 1: "there is no
@@ -41,8 +41,8 @@
 </head>
 <body>
 <main>
-  <h1>Pixel material · round 3 · detailing pixel-art bars</h1>
-  <p class="lede">Pixels you can see at reading size: an 8px grid, every bar 3 pixels wide, values in whole pixels, with a part pixel for the remainder. Same muted tide palette and top-left light as the dither bars. Move the pointer across a chart: the pixels near it light up, and light ripples out through the grid in waves. Each study changes one craft detail against the current version; the last combines them. (<a href="pixel-r2.html">Round 2</a> · <a href="pixel-r1.html">Round 1</a>)</p>
+  <h1>Pixel material · pixel-art bars</h1>
+  <p class="lede">Pixels you can see at reading size: an 8px grid, every bar 3 pixels wide, values in whole pixels, with a part pixel for the remainder. Same muted tide palette and top-left light as the dither bars. Move the pointer across a chart: the pixels near it light up, and light ripples out through the grid in waves. The chosen direction. (<a href="pixel-r3.html">Round 3 studies</a> · <a href="pixel-r2.html">Round 2</a> · <a href="pixel-r1.html">Round 1</a>)</p>
   <div class="grid" id="grid"></div>
 </main>
 <script>
@@ -216,13 +216,9 @@
     }).join('');
   }
 
+  // The owner's pick: pixel-art bars as in round 2 (study 1, 'Current').
   const VARIANTS = [
-    ['Current', 'round 2 as it is: the baseline', () => artBar({})],
-    ['Clean corners', 'pixel-rounded: the outer half-pixel of each top corner dropped; a half-pixel foot', () => artBar({cleanCorners: true})],
-    ['Glint', 'one bright sub-pixel where the light lands', () => artBar({cleanCorners: true, glint: true})],
-    ['Dithered seams', 'a sub-pixel checker carries each column into the next', () => artBar({cleanCorners: true, dither: true})],
-    ['Bevel + ground', 'a 1px bevel on every pixel; a contact shadow on the ground', () => artBar({cleanCorners: true, bevel: true, ground: true})],
-    ['All together', 'clean corners, glint, dithered seams, bevel, ground', () => artBar({cleanCorners: true, glint: true, dither: true, bevel: true, ground: true})],
+    ['Pixel-art bars', 'sprite shading: lit top and left, shaded right, dropped corners', () => artBar({})],
   ];
 
   document.getElementById('grid').innerHTML = VARIANTS.map(([name, note, draw], k) => `
@@ -245,17 +241,18 @@
    * too. Under reduced motion only the near glow remains: no waves.
    * ───────────────────────────────────────────────────────── */
   const LIGHT = {
-    // Toned down (owner, round 3): a soft shimmer, not a flash.
-    radius: 24,      // px: how far the pointer's own glow reaches
-    near: 0.45,      // brightness at the pointer
-    speed: 200,      // px/s a wave travels
-    ring: 9,         // px: a wave's width
-    wave: 0.14,      // a wave's brightness
-    life: 450,       // ms a wave lasts
-    every: 220,      // ms: at most one new wave this often
-    steps: 6,        // brightness levels: enough that a gentle wave still registers
+    // Owner: round-2 ripple size, but slower and smoother.
+    radius: 26,      // px: how far the pointer's own glow reaches (as round 2)
+    near: 0.5,       // brightness at the pointer
+    speed: 140,      // px/s a wave travels: slow
+    ring: 12,        // px: a wave's width (as round 2)
+    wave: 0.22,      // a wave's brightness
+    life: 900,       // ms a wave lasts: slower waves need longer to travel as far
+    every: 160,      // ms: at most one new wave this often
+    steps: 8,        // brightness levels: fine enough to read as smooth
     ceiling: 0.5,    // the brightest a lit pixel gets
   };
+
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   document.querySelectorAll('figure svg').forEach((svg) => {
@@ -288,13 +285,18 @@
         let v = 0;
         if (pointer) {
           const d = Math.hypot(c.cx - pointer.x, c.cy - pointer.y);
-          if (d < LIGHT.radius) v = LIGHT.near * (1 - d / LIGHT.radius) ** 2;
+          if (d < LIGHT.radius) v = LIGHT.near * (0.5 + 0.5 * Math.cos(Math.PI * d / LIGHT.radius));
         }
         for (const w of waves) {
           const age = (now - w.t) / 1000;
           const d = Math.hypot(c.cx - w.x, c.cy - w.y);
           const off = Math.abs(d - LIGHT.speed * age);
-          if (off < LIGHT.ring) v += LIGHT.wave * (1 - off / LIGHT.ring) * (1 - age / (LIGHT.life / 1000));
+          // A soft bell across the ring and an eased fade, so waves swell and settle rather than flash.
+          if (off < LIGHT.ring) {
+            const bell = 0.5 + 0.5 * Math.cos(Math.PI * off / LIGHT.ring);
+            const fade = 1 - (age / (LIGHT.life / 1000)) ** 2;
+            v += LIGHT.wave * bell * fade;
+          }
         }
         const q = (Math.round(Math.min(1, v) * LIGHT.steps) / LIGHT.steps) * LIGHT.ceiling;
         if (q !== c.o) { c.r.setAttribute('opacity', q); c.o = q; }

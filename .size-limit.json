@@ -1,0 +1,42 @@
+[
+  {
+    "name": "core",
+    "path": "dist/index.js",
+    "import": "{ createTravel, useTravel, bandScale, linearScale, ChartDefs, MotionModeContext }",
+    "ignore": ["react", "react/jsx-runtime"],
+    "gzip": true,
+    "limit": "8 KB"
+  },
+  {
+    "name": "BarChart + dither default",
+    "path": "dist/index.js",
+    "import": "{ BarChart }",
+    "ignore": ["react", "react/jsx-runtime"],
+    "gzip": true,
+    "limit": "15 KB"
+  },
+  {
+    "name": "solid material",
+    "path": "dist/index.js",
+    "import": "{ solid }",
+    "ignore": ["react", "react/jsx-runtime"],
+    "gzip": true,
+    "limit": "2 KB"
+  },
+  {
+    "name": "dither material",
+    "path": "dist/index.js",
+    "import": "{ dither }",
+    "ignore": ["react", "react/jsx-runtime"],
+    "gzip": true,
+    "limit": "2 KB"
+  },
+  {
+    "name": "everything",
+    "path": "dist/index.js",
+    "import": "*",
+    "ignore": ["react", "react/jsx-runtime"],
+    "gzip": true,
+    "limit": "20 KB"
+  }
+]

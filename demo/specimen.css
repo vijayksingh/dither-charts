@@ -96,3 +96,24 @@ button:focus-visible {
   outline: 1px dashed currentColor;
   outline-offset: 2px;
 }
+.score {
+  font: 500 var(--dc-text-value) / 1 var(--dc-font-num);
+  color: var(--dc-label);
+  margin: 0 0 var(--dc-space-4);
+}
+.score .num {
+  color: var(--page-ink);
+  margin-left: 0.5ch;
+}
+.ticks ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--dc-space-2) var(--dc-space-4);
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  font-size: var(--dc-text-value);
+}
+.dim {
+  color: var(--dc-rule);
+}

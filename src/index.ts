@@ -7,3 +7,5 @@ export {DISSOLVE, dissolveFrame, useDissolve} from './dissolve';
 export type {Band, DissolveFrame, DissolveOptions} from './dissolve';
 export {GLOW, useAfterglow} from './afterglow';
 export type {Afterglow} from './afterglow';
+export {TICKER, tickFrame, useTickNumber, TickNumber} from './tick-number';
+export type {TickFrame, TickNumberOptions, TickNumberProps} from './tick-number';

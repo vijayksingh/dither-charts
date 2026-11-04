@@ -4,6 +4,7 @@ import {createDitherScale, INK, palettes, type DitherScale} from '../src';
 import {FPS, useTicks} from '../src/clock';
 import {dissolveFrame, useDissolve, DISSOLVE, type DissolveFrame} from '../src/dissolve';
 import {GLOW, useAfterglow, type Afterglow} from '../src/afterglow';
+import {TickNumber, tickFrame, TICKER} from '../src/tick-number';
 
 /* Specimen geometry, in cells. */
 const SPECIMEN = {
@@ -72,6 +73,36 @@ function SweepField({pitch, tone, scale}: {pitch: number; tone: number; scale: D
         <rect y={rows * pitch} width={width} height={1} fill="var(--dc-rule)" />
       </svg>
       <figcaption>Sweep the pointer across, or Tab through. Each column lights at once and fades over {GLOW.decay.length - 1} ticks.</figcaption>
+    </figure>
+  );
+}
+
+/* The tick-number filmstrip change, as a handheld score: 0412 → 0587. */
+const TICK_FILM = {from: 412, to: 587, digits: 4};
+
+function TickFilm() {
+  const frames = [];
+  for (let t = 0; ; t++) {
+    const f = tickFrame(TICK_FILM.from, TICK_FILM.to, t, {digits: TICK_FILM.digits});
+    frames.push(f);
+    if (f.done) break;
+  }
+  return (
+    <figure className="specimen film ticks">
+      <ol className="num">
+        {frames.map((f, t) => (
+          <li key={t}>
+            {f.chars.map((c, i) => (
+              <span key={i} className={f.dim[i] ? 'dim' : undefined}>
+                {c}
+              </span>
+            ))}
+          </li>
+        ))}
+      </ol>
+      <figcaption>
+        {String(TICK_FILM.from).padStart(TICK_FILM.digits, '0')} → {String(TICK_FILM.to).padStart(TICK_FILM.digits, '0')} · {frames.length} ticks · columns start {TICKER.stagger} tick apart
+      </figcaption>
     </figure>
   );
 }
@@ -167,7 +198,7 @@ export function App() {
       </svg>
       <header>
         <h1>Dither Charts · behaviour kit</h1>
-        <p>Primitives 1–3 of 7: the step clock, the Bayer dissolve and the afterglow. Everything below runs on one shared 15fps clock.</p>
+        <p>Primitives 1–4 of 7: the step clock, the Bayer dissolve, the afterglow and the tick number. Everything below runs on one shared 15fps clock.</p>
       </header>
 
       <section>
@@ -186,6 +217,9 @@ export function App() {
           <button onClick={fillAll}>Fill all</button>
           <button onClick={emptyAll}>Empty all</button>
         </div>
+        <p className="score">
+          total <TickNumber className="num" value={targets.reduce((a, b) => a + b, 0)} digits={4} />
+        </p>
         <figure className="specimen">
           <svg width={plotWidth} height={plotHeight} shapeRendering="crispEdges" role="img" aria-label={`Columns at ${targets.map((t) => Math.round((t / rows) * 100)).join(', ')} percent`}>
             {targets.map((target, i) => (
@@ -226,6 +260,14 @@ export function App() {
         </p>
         <SweepField pitch={pitch} tone={tone} scale={scale} />
         <GlowFilm pitch={pitch} tone={tone} scale={scale} />
+      </section>
+
+      <section>
+        <h2>tickNumber</h2>
+        <p>
+          Readouts count like a handheld score. Each digit column steps one digit per tick toward its target, the ones column first, so the roll runs right to left. The total above the live columns uses it.
+        </p>
+        <TickFilm />
       </section>
     </main>
   );

@@ -59,3 +59,14 @@ test('afterglow lights a mark at once and falls back one band per tick', () => {
 test('live marks are keyboard reachable phosphor targets with their value as a label', () => {
   assert.match(html, /<g data-dc-mark="true" data-glow="0"[^>]*tabindex="0" role="img" aria-label="Column 1: \d+%"/);
 });
+
+test('tick number rolls like a score counter, ones column first', () => {
+  const rows = [...html.split('class="specimen film ticks"')[1].matchAll(/<li>(.*?)<\/li>/g)].map(([, li]) => li.replace(/<[^>]+>/g, ''));
+  assert.deepEqual(rows, ['0412', '0413', '0424', '0535', '0546', '0557', '0567', '0577', '0587']);
+  // The leading zero stays, dimmed.
+  assert.match(html, /<li><span class="dim">0<\/span>/);
+});
+
+test('readouts announce the final value, not the rolling digits', () => {
+  assert.match(html, /class="score">total <span class="num"[^>]*role="img" aria-label="0"/);
+});

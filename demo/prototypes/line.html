@@ -1,0 +1,601 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Line and area · four materials</title>
+<!--
+  LINE + AREA PROTOTYPE, round 1 (agent critique; not owner-reviewed)
+
+  Semantics
+    mark        one series: the area under a line. The line is the value edge;
+                the area is the same quantity seen as volume, never a second series.
+    datum       a day. Hover/keys pick the nearest day; a square marker sits on
+                the value and a crisp label states it. The marker GLIDES along the
+                line between days (150ms, smooth-out; first appearance places
+                without travel; leave fades in 80ms). Reduced motion: it jumps.
+    arrival     the line rises from the baseline in 400ms (MOTION.grow), staggered
+                10ms per day so 28 days stay inside the 280ms stagger cap.
+
+  Dither  the area is a window onto the plot's one fixed light field (rows lit
+          from above, Bayer 8x8 at a 2px pitch), exactly as src/material/dither.tsx
+          paints areas. The line is the lit edge: a 2px highlight with a thin
+          fine-textured cap band just inside the window, and the slab's shadow
+          side as an oblique extrusion at the right end (as the bars).
+          Hover = afterglow per DAY SLICE: the slice under the hovered day lifts
+          its field at once; when the pointer moves on it falls back through
+          [1, .6, .3, .1, 0] on 15fps ticks, so a sweep leaves a phosphor trail
+          that switches off in Bayer order. Value and edge never move.
+  Pixel   the line is a stair-stepped pixel path on the 8px grid: two pixel
+          columns per day (the day's column and an interpolated one), vertical
+          runs split Bresenham-style between neighbours. The area fills each
+          column in whole pixels below the line. Sprite shading relative to the
+          form, not to absolute rows (no global bands, rejected #9): the line is
+          the lit top, a lighter first column, a darker last column, a
+          half-pixel darker foot. Descending runs take one step of shade (light
+          from the top-left). Hover = the pointer light, LIGHT constants copied
+          from pixel.html; arrow keys emit one wave from the day.
+  Solid   the calm reference: flat shadow-tone area, a 2px light line, the
+          hovered day's slice lifts one step (in direct, out 80ms).
+  Gooey   the plot is a vessel; the area is liquid whose SURFACE is the line
+          (monotone cubic with tangents halved, so it never bulges past a value
+          and corners stay liquid rather than rolling hills). Lit from above: a
+          fixed light-to-shadow body gradient plus a soft light band riding just
+          under the surface, a faint glint inside the surface. Wall glints dropped: at the plot
+          edge they read as a stray rule.
+          No line is drawn on top (rejected #3). While the level travels the
+          surface sloshes in proportion to its speed, pinned at the walls, and
+          calms inside the decoration tail. Hover: the liquid just under the
+          marker lifts toward the light (a soft glow under the surface) (in 200ms, out 350ms) and the touch sends one
+          small ripple along the surface (1px, gone in ~300ms). No goo filter:
+          nothing merges, so nothing can read as blobs.
+
+  Rejected by me in this round
+    - dither top face as an oblique ribbon above the line: rising days lose the
+      cap and the drawn edge sits above the value; the cap stays inside.
+    - dither afterglow that glides with the pointer: phosphor stays where it was
+      lit, so the trail is per day slice, not a moving spot.
+    - pixel line with a "part pixel" remainder: it breaks the 8px grid on a
+      line; the line rounds to whole pixels (1 pixel = 2 lessons) and the label
+      states the exact value.
+    - gooey marker as a round dot / droplet: reads as a bubble or blob; the
+      marker is the same crisp square chrome as dither/solid.
+    - gooey goo filter on the surface: nothing travels between vessels here.
+    - dither lit edge as a 2px highlight stroke on top of the cap band: read as
+      a double outline; the cap band alone is the lit edge.
+    - pixel lit row under the line: made a two-tone, doubled line on flats.
+    - gooey full-tension curve: rolling hills, close to "blobs"; glint at .55:
+      read as a drawn lid line; wall glints; a full-height hover light column
+      (read as a spotlight) replaced by a glow just under the surface.
+    - value label just above the marker collided with neighbouring peaks; it
+      now clears the days either side.
+
+  Still uncertain
+    - whether the dither cap band plus edge reads as one lit edge or a double line
+      at reading size.
+    - whether the pixel descending-run shade is "busy detail" (rejected #11).
+    - whether a liquid surface with a slope is believable at all; the chosen
+      answer is that the light, not the physics, sells it.
+-->
+<style>
+  :root {
+    --ground: #121110;
+    --ink: #ece6da;
+    --label: color-mix(in oklab, var(--ink) 62%, transparent);
+    --rule: color-mix(in oklab, var(--ink) 18%, transparent);
+    --grid: color-mix(in oklab, var(--ink) 7%, transparent);
+    --t0: #07121f; --t1: #123257; --t2: #2a6c9e; --t3: #79c2d6; --t4: #e3f5ef;
+    --mono: ui-monospace, 'SF Mono', Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--ground); color: var(--ink); font: 14px/1.5 ui-sans-serif, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  main { max-width: 1160px; margin: 0 auto; padding: 48px 16px 96px; }
+  h1 { font-size: 15px; font-weight: 600; margin: 0 0 4px; }
+  .lede { color: var(--label); margin: 0 0 16px; max-width: 70ch; }
+  .lede a { color: var(--ink); }
+  button { font: 11px var(--mono); color: var(--ink); background: none; border: 1px solid var(--rule); padding: 4px 10px; cursor: pointer; margin-bottom: 40px; }
+  button:hover { border-color: var(--label); }
+  button:focus-visible { outline: 1px dashed var(--ink); outline-offset: 3px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(520px, 1fr)); gap: 56px 40px; }
+  @media (max-width: 600px) { .grid { grid-template-columns: 1fr; } .plot { overflow-x: auto; } }
+  figure { margin: 0; }
+  figcaption { display: flex; gap: 10px; align-items: baseline; margin-bottom: 14px; }
+  figcaption b { font: 500 12px var(--mono); letter-spacing: .02em; }
+  figcaption span { color: var(--label); font-size: 12px; }
+  .plot { outline: none; width: fit-content; max-width: 100%; }
+  .plot:focus-visible { outline: 1px dashed var(--ink); outline-offset: 8px; }
+  svg { display: block; overflow: visible; cursor: crosshair; }
+  text { font: 10px var(--mono); fill: var(--label); font-variant-numeric: tabular-nums; }
+  .hud { opacity: 0; transition: opacity 80ms cubic-bezier(.22, 1, .36, 1); pointer-events: none; }
+  .hud.on { opacity: 1; transition-duration: 120ms; }
+  .hud text { font-size: 11px; paint-order: stroke; stroke: var(--ground); stroke-width: 4px; stroke-linejoin: round; }
+  .hud .v { fill: var(--ink); font-weight: 600; }
+  .light rect, .glow, .lift { pointer-events: none; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Line and area · four materials</h1>
+  <p class="lede">Lessons completed per day over four weeks, in each material. Hover a chart, or focus it and use ← →: a marker glides to the day and states its value. Each material answers attention in its own way: dither leaves an afterglow, pixel is lit by the pointer, solid lifts one step, the liquid lifts toward the light. (<a href="pixel.html">Pixel bars</a>)</p>
+  <button id="replay" type="button">Replay arrival</button>
+  <div class="grid" id="grid"></div>
+</main>
+<script>
+  /* ── Data and layout ──────────────────────────────────────── */
+  const DATA = [18, 22, 20, 25, 19, 9, 6, 21, 26, 24, 28, 23, 11, 8, 25, 30, 27, 33, 26, 14, 10, 29, 34, 31, 38, 30, 16, 12];
+  const START = new Date(2026, 9, 5); // Mon 5 Oct 2026
+  const dayOf = (i) => new Date(START.getFullYear(), START.getMonth(), START.getDate() + i);
+  const fmt = (i, opts) => dayOf(i).toLocaleDateString('en-GB', opts);
+  const longDay = (i) => fmt(i, {weekday: 'short', day: 'numeric', month: 'short'});
+
+  const P = 8, STEP = 2 * P, ROWS = 20, MAX = 40, AXIS = 32, TOP = 28;
+  const H = ROWS * P, N = DATA.length;
+  const x0 = AXIS + P + P / 2;              // centre of the first pixel column
+  const xAt = (i) => x0 + i * STEP;
+  const left = x0 - P / 2, right = xAt(N - 1) + P / 2;
+  const width = right + P * 2;
+  const base = TOP + H;
+  const yv = (v) => base - (v / MAX) * H;
+  const C = (n) => `var(--t${n})`;
+  const mix = (a, b, pct) => `color-mix(in oklab, ${C(a)}, ${C(b)} ${pct}%)`;
+  const TIDE = ['#07121f', '#123257', '#2a6c9e', '#79c2d6', '#e3f5ef'];
+  const NS = 'http://www.w3.org/2000/svg';
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const smooth = (t) => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 4); // ≈ EASE.smooth, no overshoot
+  const el = (tag, attrs = {}) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
+
+  function chrome() {
+    let s = '';
+    for (const t of [0, 10, 20, 30, 40]) {
+      s += `<rect x="${AXIS}" y="${Math.round(yv(t))}" width="${width - AXIS}" height="1" fill="var(${t ? '--grid' : '--rule'})"/>`;
+      s += `<text x="${AXIS - 8}" y="${yv(t) + 3}" text-anchor="end">${t}</text>`;
+    }
+    for (let i = 0; i < N; i += 7) s += `<text x="${xAt(i)}" y="${base + 15}" text-anchor="middle">${fmt(i, {day: 'numeric', month: 'short'})}</text>`;
+    return s;
+  }
+
+  /* ── Dither scale: Bayer 8x8, 16 bands between neighbouring stops ── */
+  const BAYER = Array.from({length: 64}, (_, i) => { const x = i & 7, y = i >> 3; let v = 0; for (let b = 0; b < 3; b++) v |= (((x ^ y) >> b) & 1) << (5 - 2 * b) | ((y >> b) & 1) << (4 - 2 * b); return v; });
+  const PITCH = 2;
+  function ditherDefs(id) {
+    let s = '';
+    for (let lo = 0; lo < 4; lo++) for (let b = 1; b < 16; b++) {
+      const level = b * 4;
+      let d = '';
+      for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) if (BAYER[y * 8 + x] < level) d += `M${x} ${y}h1v1h-1z`;
+      s += `<pattern id="${id}-${lo}-${level}" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="scale(${PITCH})"><rect width="8" height="8" fill="${TIDE[lo]}"/><path fill="${TIDE[lo + 1]}" d="${d}"/></pattern>`;
+    }
+    s += `<pattern id="${id}-fine" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="scale(${PITCH})"><path d="M0 0h1v1H0ZM2 2h1v1H2Z" fill="${TIDE[1]}" opacity=".3"/></pattern>`;
+    return s;
+  }
+  const ditherFill = (id, v) => {
+    v = Math.min(1, Math.max(0, v)) * 4;
+    const lo = Math.min(3, Math.floor(v)), level = Math.round((v - lo) * 16) * 4;
+    return level === 0 ? TIDE[lo] : level === 64 ? TIDE[lo + 1] : `url(#${id}-${lo}-${level})`;
+  };
+  const DITHER = {floor: 0.34, ceiling: 0.95, depth: 6, cap: 3, lift: 0.22, decay: [1, 0.6, 0.3, 0.1, 0], tick: 1000 / 15};
+  const toneAtRow = (r, rows) => DITHER.floor + (DITHER.ceiling - DITHER.floor) * (r / rows);
+
+  /** Horizontal strips of the fixed field, merged where the fill repeats. */
+  function fieldStrips(id, x, w, lift) {
+    const rows = H / PITCH, out = [];
+    for (let r = 0; r < rows; r++) {
+      const fill = ditherFill(id, toneAtRow(r, rows) + lift);
+      const last = out[out.length - 1];
+      if (last && last.fill === fill) last.n++; else out.push({r, n: 1, fill});
+    }
+    return out.map((s) => `<rect x="${x}" y="${base - (s.r + s.n) * PITCH}" width="${w}" height="${s.n * PITCH}" fill="${s.fill}"/>`).join('');
+  }
+
+  const linePath = (pts) => pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${y}`).join('');
+  const lerpPt = (pts, f) => { const i = Math.min(N - 2, Math.floor(f)), u = f - i; return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * u, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * u]; };
+
+  /* ═══ DITHER ═══════════════════════════════════════════════ */
+  function dither(root, id) {
+    root.innerHTML = `
+      <defs>${ditherDefs(id)}<clipPath id="${id}-win"><path class="area"/></clipPath></defs>
+      <path class="side" fill="${TIDE[1]}"/>
+      <g clip-path="url(#${id}-win)">
+        ${fieldStrips(id, left, right - left, 0)}
+        <g class="glow"></g>
+        <path class="cap" fill="none" stroke="${TIDE[4]}" stroke-width="${DITHER.cap * 2}" stroke-linejoin="round"/>
+        <path class="cap" fill="none" stroke="url(#${id}-fine)" stroke-width="${DITHER.cap * 2}" stroke-linejoin="round"/>
+      </g>`;
+    const area = root.querySelector('.area'), side = root.querySelector('.side'), glowLayer = root.querySelector('.glow');
+    let pts = [];
+    // Afterglow: ticks since release per day; -1 while held.
+    const since = new Map();
+    let timer = 0;
+    function paintGlow() {
+      let s = '';
+      for (const [i, t] of since) {
+        const g = t < 0 ? 1 : DITHER.decay[Math.min(DITHER.decay.length - 1, t)];
+        const lift = Math.round(g * DITHER.lift * 20) / 20;
+        if (lift <= 0) continue;
+        const a = Math.max(left, xAt(i) - STEP / 2), b = Math.min(right, xAt(i) + STEP / 2);
+        s += fieldStrips(id, a, b - a, lift);
+      }
+      glowLayer.innerHTML = s;
+    }
+    function tick() {
+      let decaying = false;
+      for (const [i, t] of since) {
+        if (t < 0) continue;
+        if (t + 1 >= DITHER.decay.length - 1) since.delete(i); else { since.set(i, t + 1); decaying = true; }
+      }
+      paintGlow();
+      timer = decaying ? setTimeout(tick, DITHER.tick) : 0;
+    }
+    return {
+      render(vals) {
+        pts = vals.map((v, i) => [xAt(i), yv(v)]);
+        const line = linePath(pts);
+        area.setAttribute('d', `${line}L${right} ${pts[N - 1][1]}L${right} ${base}L${left} ${base}L${left} ${pts[0][1]}Z`);
+        const full = `M${left} ${pts[0][1]}L${line.slice(1)}L${right} ${pts[N - 1][1]}`;
+        root.querySelectorAll('.cap').forEach((p) => p.setAttribute('d', full));
+        const d = DITHER.depth, yr = pts[N - 1][1];
+        side.setAttribute('d', base - yr > 0.5 ? `M${right} ${yr}l${d} ${-d}V${base - d}l${-d} ${d}Z` : '');
+      },
+      pointAt: (f) => lerpPt(pts, f),
+      hover(i, prev) {
+        if (prev !== null && prev !== i) since.set(prev, reduced ? 99 : 0);
+        if (reduced && prev !== null) since.delete(prev);
+        if (i !== null) since.set(i, -1);
+        paintGlow();
+        if (!timer && !reduced) timer = setTimeout(tick, DITHER.tick);
+      },
+      marker: 'square',
+    };
+  }
+
+  /* ═══ PIXEL ════════════════════════════════════════════════ */
+  const LIGHT = {
+    radius: 26, near: 0.5, speed: 140, ring: 12, wave: 0.22, life: 900, every: 160, steps: 8, ceiling: 0.5,
+  };
+  function pixel(root) {
+    root.innerHTML = `<g class="art"></g><g class="light"></g>`;
+    const art = root.querySelector('.art'), layer = root.querySelector('.light');
+    const COLS = 2 * N - 1;
+    const colX = (c) => left + c * P;
+    let heights = [], cells = [];
+    const LINE = C(3), LINE_SHADE = mix(3, 2, 40), BODY = mix(2, 1, 30), LEFT = mix(2, 3, 15), RIGHT = mix(2, 1, 60), FOOT = mix(2, 1, 65);
+
+    const api = {
+      render(vals) {
+        // Each column's height in whole pixels: the day's column, then a column interpolated to the next day.
+        heights = Array.from({length: COLS}, (_, c) => {
+          const v = c % 2 ? (vals[(c - 1) / 2] + vals[(c + 1) / 2]) / 2 : vals[c / 2];
+          return Math.max(1, Math.round((v / MAX) * ROWS));
+        });
+        const lo = heights.map((h) => h - 1), hi = heights.map((h) => h - 1), shade = heights.map(() => new Set());
+        // Vertical runs between columns: split between the two neighbours, Bresenham-style.
+        for (let c = 0; c < COLS - 1; c++) {
+          const a = heights[c], b = heights[c + 1], gap = Math.abs(b - a) - 1;
+          if (gap <= 0) continue;
+          if (b > a) { hi[c] = Math.max(hi[c], a - 1 + Math.ceil(gap / 2)); lo[c + 1] = Math.min(lo[c + 1], b - 1 - Math.floor(gap / 2)); }
+          else {
+            // Descending (facing right, away from the light): one step of shade.
+            lo[c] = Math.min(lo[c], a - 1 - Math.floor(gap / 2)); hi[c + 1] = Math.max(hi[c + 1], b - 1 + Math.ceil(gap / 2));
+            for (let r = lo[c]; r < a - 1; r++) shade[c].add(r);
+            for (let r = b; r <= hi[c + 1]; r++) shade[c + 1].add(r);
+          }
+        }
+        let s = '';
+        cells = [];
+        const px = (x, y, fill) => { cells.push({x, y}); return `<rect x="${x}" y="${y}" width="${P}" height="${P}" fill="${fill}"/>`; };
+        for (let c = 0; c < COLS; c++) {
+          const x = colX(c);
+          for (let r = 0; r < lo[c]; r++) {
+            const y = base - (r + 1) * P;
+            const fill = c === 0 ? LEFT : c === COLS - 1 ? RIGHT : BODY;
+            s += px(x, y, fill);
+            if (r === 0) s += `<rect x="${x}" y="${y + P / 2}" width="${P}" height="${P / 2}" fill="${FOOT}"/>`;
+          }
+          for (let r = lo[c]; r <= hi[c]; r++) s += px(x, base - (r + 1) * P, shade[c].has(r) ? LINE_SHADE : LINE);
+        }
+        art.innerHTML = s;
+        layer.innerHTML = '';
+        for (const k of cells) {
+          k.r = el('rect', {x: k.x, y: k.y, width: P, height: P, fill: 'var(--t4)', opacity: 0});
+          k.cx = k.x + P / 2; k.cy = k.y + P / 2; k.o = 0;
+          layer.appendChild(k.r);
+        }
+      },
+      pointAt(f) {
+        const c = Math.round(f * 2);
+        return [colX(c) + P / 2, base - (heights[c] - 0.5) * P];
+      },
+      marker: 'pixel',
+    };
+
+    // Pointer light, as pixel.html.
+    let pointer = null, lastCell = '', lastWave = 0, frame = 0;
+    const waves = [];
+    function draw(now) {
+      frame = 0;
+      for (let k = waves.length - 1; k >= 0; k--) if (now - waves[k].t > LIGHT.life) waves.splice(k, 1);
+      let alive = false;
+      for (const c of cells) {
+        let v = 0;
+        if (pointer) {
+          const d = Math.hypot(c.cx - pointer.x, c.cy - pointer.y);
+          if (d < LIGHT.radius) v = LIGHT.near * (0.5 + 0.5 * Math.cos(Math.PI * d / LIGHT.radius));
+        }
+        for (const w of waves) {
+          const age = (now - w.t) / 1000;
+          const off = Math.abs(Math.hypot(c.cx - w.x, c.cy - w.y) - LIGHT.speed * age);
+          if (off < LIGHT.ring) v += LIGHT.wave * (0.5 + 0.5 * Math.cos(Math.PI * off / LIGHT.ring)) * (1 - (age / (LIGHT.life / 1000)) ** 2);
+        }
+        const q = (Math.round(Math.min(1, v) * LIGHT.steps) / LIGHT.steps) * LIGHT.ceiling;
+        if (q !== c.o) { c.r.setAttribute('opacity', q); c.o = q; }
+        if (q > 0) alive = true;
+      }
+      if (waves.length || alive) frame = requestAnimationFrame(draw);
+    }
+    const kick = () => { if (!frame) frame = requestAnimationFrame(draw); };
+    api.light = {
+      move(p, wave) {
+        pointer = p;
+        if (p) {
+          const key = `${Math.floor(p.x / P)},${Math.floor(p.y / P)}`;
+          const now = performance.now();
+          if (!reduced && (wave || (key !== lastCell && now - lastWave > LIGHT.every))) { waves.push({x: p.x, y: p.y, t: now}); lastWave = now; }
+          lastCell = key;
+        }
+        kick();
+      },
+    };
+    return api;
+  }
+
+  /* ═══ SOLID ════════════════════════════════════════════════ */
+  function solid(root, id) {
+    root.innerHTML = `
+      <defs><clipPath id="${id}-a"><path class="area"/></clipPath></defs>
+      <path class="area" fill="${TIDE[1]}"/>
+      <rect class="lift" clip-path="url(#${id}-a)" y="${TOP - 8}" width="${STEP}" height="${H + 8}" fill="${mix(1, 2, 45)}" opacity="0" style="transition: opacity 80ms cubic-bezier(.22,1,.36,1)"/>
+      <path class="edge" fill="none" stroke="${TIDE[3]}" stroke-width="2" stroke-linejoin="round"/>`;
+    const lift = root.querySelector('.lift');
+    let pts = [];
+    return {
+      render(vals) {
+        pts = vals.map((v, i) => [xAt(i), yv(v)]);
+        const line = linePath(pts);
+        const full = `M${left} ${pts[0][1]}L${line.slice(1)}L${right} ${pts[N - 1][1]}`;
+        root.querySelectorAll('.area').forEach((p) => p.setAttribute('d', `${full}L${right} ${base}L${left} ${base}Z`));
+        root.querySelector('.edge').setAttribute('d', full);
+      },
+      pointAt: (f) => lerpPt(pts, f),
+      follow(f, on) {
+        lift.setAttribute('x', Math.max(left, xAt(f) - STEP / 2));
+        lift.style.transitionDuration = on ? '0ms' : '80ms';
+        lift.setAttribute('opacity', on ? 1 : 0);
+      },
+      marker: 'square',
+    };
+  }
+
+  /* ═══ GOOEY ════════════════════════════════════════════════ */
+  const GOOEY = {
+    radius: 3,
+    slosh: {max: 3, speed: 400, calm: 0.06, wave: 2.5, rate: 14},
+    tension: 0.5,        // tangents scaled down: liquid corners, not rolling hills
+    band: 0.3,           // soft light under the surface
+    glint: 0.32,         // the glint inside the surface: faint, never a lid
+    hoverLift: 0.35,
+    ripple: {amp: 1, life: 0.32, k: 0.45, speed: 90, reach: 40},
+  };
+  /** Monotone cubic (Fritsch–Carlson) tangents: the surface never bulges past a value. */
+  function tangents(ys) {
+    const d = ys.slice(1).map((y, i) => (y - ys[i]) / STEP);
+    const m = ys.map((_, i) => (i === 0 ? d[0] : i === N - 1 ? d[N - 2] : d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) / 2));
+    for (let i = 0; i < N - 1; i++) {
+      if (d[i] === 0) { m[i] = m[i + 1] = 0; continue; }
+      const a = m[i] / d[i], b = m[i + 1] / d[i], h = a * a + b * b;
+      if (h > 9) { const t = 3 / Math.sqrt(h); m[i] = t * a * d[i]; m[i + 1] = t * b * d[i]; }
+    }
+    return m.map((t) => t * GOOEY.tension);
+  }
+  function hermite(ys, m, f) {
+    const i = Math.min(N - 2, Math.max(0, Math.floor(f))), u = f - i;
+    const h00 = 2 * u ** 3 - 3 * u ** 2 + 1, h10 = u ** 3 - 2 * u ** 2 + u, h01 = -2 * u ** 3 + 3 * u ** 2, h11 = u ** 3 - u ** 2;
+    return h00 * ys[i] + h10 * STEP * m[i] + h01 * ys[i + 1] + h11 * STEP * m[i + 1];
+  }
+  function gooey(root, id) {
+    root.innerHTML = `
+      <defs>
+        <linearGradient id="${id}-body" gradientUnits="userSpaceOnUse" x1="0" y1="${TOP}" x2="0" y2="${base}">
+          <stop offset="0" stop-color="${TIDE[3]}"/><stop offset=".45" stop-color="${TIDE[2]}"/><stop offset="1" stop-color="${TIDE[1]}"/>
+        </linearGradient>
+        <radialGradient id="${id}-spot">
+          <stop offset="0" stop-color="${TIDE[3]}" stop-opacity=".9"/><stop offset="1" stop-color="${TIDE[3]}" stop-opacity="0"/>
+        </radialGradient>
+        <filter id="${id}-soft" x="-5%" y="-20%" width="110%" height="140%"><feGaussianBlur stdDeviation="2.5"/></filter>
+        <clipPath id="${id}-liq"><path class="liquid"/></clipPath>
+      </defs>
+      <g shape-rendering="auto">
+        <path class="liquid" fill="url(#${id}-body)"/>
+        <g clip-path="url(#${id}-liq)">
+          <path class="band" fill="none" stroke="${TIDE[3]}" stroke-width="10" opacity="${GOOEY.band}" filter="url(#${id}-soft)"/>
+          <ellipse class="lift" rx="${STEP * 1.6}" ry="${STEP * 1.4}" fill="url(#${id}-spot)" opacity="0"/>
+        </g>
+        <path class="glint" fill="none" stroke="${TIDE[4]}" stroke-width="1.25" stroke-linecap="round" opacity="${GOOEY.glint}"/>
+      </g>`;
+    const liquid = root.querySelectorAll('.liquid'), band = root.querySelector('.band'), glint = root.querySelector('.glint'), liftEl = root.querySelector('.lift');
+    let ys = [], m = [], amp = 0, phase = 0, prevYs = null, ripple = null, raf = 0, last = 0;
+    const hov = {x: 0, v: 0, from: 0, to: 0, t0: 0, dur: 1};
+
+    function surfaceAt(x, now) {
+      const f = (x - x0) / STEP;
+      let y = hermite(ys, m, Math.min(N - 1, Math.max(0, f)));
+      const U = (x - left) / (right - left);
+      y += amp * Math.sin(Math.PI * U) * Math.sin(2 * Math.PI * GOOEY.slosh.wave * U - phase);
+      if (ripple) {
+        const age = (now - ripple.t) / 1000, dist = Math.abs(x - ripple.x);
+        const front = GOOEY.ripple.speed * age;
+        if (dist < front && dist < GOOEY.ripple.reach) y += GOOEY.ripple.amp * (1 - age / GOOEY.ripple.life) * Math.sin(GOOEY.ripple.k * (front - dist)) * (1 - dist / GOOEY.ripple.reach);
+      }
+      return Math.min(base, y);
+    }
+    function paint(now) {
+      const pts = [];
+      for (let x = left; x <= right + 0.01; x += 2) pts.push([x, surfaceAt(Math.min(x, right), now)]);
+      const r = GOOEY.radius;
+      const surf = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(2)} ${y.toFixed(2)}`).join('');
+      const d = `${surf}L${right} ${base - r}A${r} ${r} 0 0 1 ${right - r} ${base}L${left + r} ${base}A${r} ${r} 0 0 1 ${left} ${base - r}Z`;
+      liquid.forEach((p) => p.setAttribute('d', d));
+      band.setAttribute('d', pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${y + 4}`).join(''));
+      glint.setAttribute('d', pts.slice(1, -1).map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${y + 1.25}`).join(''));
+      liftEl.setAttribute('cx', hov.x); liftEl.setAttribute('cy', surfaceAt(hov.x, now) + 4);
+      liftEl.setAttribute('opacity', hov.v * GOOEY.hoverLift);
+    }
+    function frame(now) {
+      raf = 0;
+      const dt = last ? Math.min(1 / 30, (now - last) / 1000) : 0;
+      last = now;
+      let moving = false;
+      if (!reduced && dt > 0 && prevYs) {
+        const speed = Math.max(...ys.map((y, i) => Math.abs(y - prevYs[i]))) / dt;
+        const target = Math.min(1, speed / GOOEY.slosh.speed) * GOOEY.slosh.max;
+        amp += (target - amp) * (1 - Math.exp(-dt / GOOEY.slosh.calm));
+        phase += GOOEY.slosh.rate * dt;
+        if (amp > 0.05) moving = true; else amp = 0;
+      }
+      prevYs = ys.slice();
+      const u = Math.min(1, (now - hov.t0) / hov.dur);
+      hov.v = hov.from + (hov.to - hov.from) * smooth(u);
+      if (u < 1) moving = true;
+      if (ripple && (now - ripple.t) / 1000 > GOOEY.ripple.life) ripple = null;
+      if (ripple) moving = true;
+      paint(now);
+      if (moving) raf = requestAnimationFrame(frame); else last = 0;
+    }
+    const kick = () => { if (!raf) raf = requestAnimationFrame(frame); };
+    return {
+      render(vals) {
+        ys = vals.map((v) => yv(v));
+        m = tangents(ys);
+        if (!prevYs) prevYs = ys.slice();
+        paint(performance.now());
+        kick();
+      },
+      pointAt: (f) => [xAt(f), hermite(ys, m, f)],
+      hover(i, prev) {
+        const on = i !== null;
+        if (reduced) { hov.v = on ? 1 : 0; hov.to = hov.v; paint(performance.now()); return; }
+        hov.from = hov.v; hov.to = on ? 1 : 0; hov.t0 = performance.now(); hov.dur = on ? 200 : 350;
+        if (on && i !== prev) ripple = {x: xAt(i), t: performance.now()};
+        kick();
+      },
+      follow(f) { hov.x = xAt(f); paint(performance.now()); },
+      marker: 'square',
+    };
+  }
+
+  /* ── Pages: one figure per material ───────────────────────── */
+  const MATERIALS = [
+    ['Dither', 'the area is a window onto one light field; the line is its lit edge; afterglow per day', dither],
+    ['Pixel', 'a stair-stepped pixel path on the 8px grid; the pointer is a light', pixel],
+    ['Solid', 'the calm reference: flat area, light line, one-step lift', solid],
+    ['Gooey', 'liquid in a vessel; its surface is the line, lit from above', gooey],
+  ];
+
+  const grid = document.getElementById('grid');
+  const charts = MATERIALS.map(([name, note, make], k) => {
+    const id = `m${k}`;
+    const fig = document.createElement('figure');
+    fig.innerHTML = `
+      <figcaption><b>${k + 1} · ${name}</b><span>${note}</span></figcaption>
+      <div class="plot" tabindex="0" role="img" aria-roledescription="line chart" aria-label="${name}: lessons completed per day, ${longDay(0)} to ${longDay(N - 1)}. Use left and right arrow keys to move between days.">
+        <svg width="${width}" height="${base + 22}" shape-rendering="crispEdges" aria-hidden="true">
+          ${chrome()}<g class="mat"></g>
+          <g class="hud"><g class="mk"></g><text class="lab" text-anchor="middle"><tspan class="v"></tspan><tspan class="d" dx="6"></tspan></text></g>
+        </svg>
+        <div class="sr" aria-live="polite"></div>
+      </div>`;
+    grid.appendChild(fig);
+    const plot = fig.querySelector('.plot'), svg = fig.querySelector('svg');
+    const mat = make(svg.querySelector('.mat'), id);
+    const hud = svg.querySelector('.hud'), mk = svg.querySelector('.mk'), lab = svg.querySelector('.lab'), live = plot.querySelector('.sr');
+    mk.innerHTML = mat.marker === 'pixel'
+      ? `<rect x="-4" y="-4" width="8" height="8" fill="var(--t4)"/>`
+      : `<rect x="-5" y="-5" width="10" height="10" fill="var(--ground)"/><rect x="-3" y="-3" width="6" height="6" fill="var(--t4)"/>`;
+
+    let active = null, f = 0, glide = null;
+    let values = DATA.slice();
+    function place() {
+      const [x, y] = mat.pointAt(f);
+      mk.setAttribute('transform', `translate(${x} ${y})`);
+      const lx = Math.min(right - 30, Math.max(left + 30, x));
+      // Above the marker and clear of the neighbouring days' line.
+      const clear = Math.min(y, ...[-1, 1].map((d) => mat.pointAt(Math.max(0, Math.min(N - 1, f + d)))[1]));
+      lab.setAttribute('x', lx); lab.setAttribute('y', Math.min(clear, base) - 12);
+      lab.querySelectorAll('tspan')[0].setAttribute('x', lx);
+      mat.follow?.(f, active !== null);
+    }
+    function glideTo(i) {
+      if (reduced || !hud.classList.contains('on')) { f = i; glide = null; place(); return; }
+      glide = {from: f, to: i, t0: performance.now()};
+      const step = (now) => {
+        if (!glide) return;
+        const u = Math.min(1, (now - glide.t0) / 150);
+        f = glide.from + (glide.to - glide.from) * smooth(u);
+        place();
+        if (u < 1) requestAnimationFrame(step); else glide = null;
+      };
+      requestAnimationFrame(step);
+    }
+    function setActive(i, fromKeys) {
+      if (i === active) return;
+      const prev = active;
+      active = i;
+      if (i === null) { hud.classList.remove('on'); mat.follow?.(f, false); mat.hover?.(null, prev); live.textContent = ''; return; }
+      const [vt, dt] = lab.querySelectorAll('tspan');
+      vt.textContent = DATA[i];
+      dt.textContent = longDay(i);
+      lab.setAttribute('text-anchor', 'middle');
+      glideTo(i);
+      hud.classList.add('on');
+      mat.hover?.(i, prev);
+      if (fromKeys && mat.light) { const [x, y] = mat.pointAt(i); mat.light.move({x, y}, true); }
+      live.textContent = `${longDay(i)}: ${DATA[i]} lessons`;
+    }
+    const toLocal = (e) => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); };
+    svg.addEventListener('pointermove', (e) => {
+      const p = toLocal(e);
+      mat.light?.move(p);
+      if (p.x < left - P || p.x > right + P) return setActive(null);
+      setActive(Math.max(0, Math.min(N - 1, Math.round((p.x - x0) / STEP))));
+    });
+    svg.addEventListener('pointerleave', () => { mat.light?.move(null); if (document.activeElement !== plot) setActive(null); });
+    plot.addEventListener('focus', () => setActive(active ?? N - 1, true));
+    plot.addEventListener('blur', () => { mat.light?.move(null); setActive(null); });
+    plot.addEventListener('keydown', (e) => {
+      const d = {ArrowLeft: -1, ArrowRight: 1}[e.key];
+      if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); setActive(e.key === 'Home' ? 0 : N - 1, true); return; }
+      if (!d) return;
+      e.preventDefault();
+      setActive(Math.max(0, Math.min(N - 1, (active ?? N - 1) + d)), true);
+    });
+    const render = (vals) => { values = vals; mat.render(vals); if (active !== null) place(); };
+    render(DATA);
+    return {render};
+  });
+
+  /* Arrival: the line rises from the baseline on MOTION.grow, 10ms apart. */
+  function arrive() {
+    if (reduced) { charts.forEach((c) => c.render(DATA)); return; }
+    const t0 = performance.now(), GROW = 400, LAG = 280 / (N - 1);
+    const step = (now) => {
+      const vals = DATA.map((v, i) => v * smooth((now - t0 - i * LAG) / GROW));
+      charts.forEach((c) => c.render(vals));
+      if (now - t0 < GROW + 280) requestAnimationFrame(step); else charts.forEach((c) => c.render(DATA));
+    };
+    requestAnimationFrame(step);
+  }
+  document.getElementById('replay').addEventListener('click', arrive);
+  arrive();
+</script>
+</body>
+</html>

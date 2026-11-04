@@ -1,0 +1,630 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Donut · four materials</title>
+<!--
+  DONUT PROTOTYPE, round 1. Brief: docs/briefs/CHART-PROTOTYPES.md.
+  Not owner-reviewed; nothing here claims approval.
+
+  SEMANTICS
+  The mark is a ring segment: one subject's share of the week's study time.
+  The value is the segment's arc (angle), read clockwise from 12 o'clock,
+  largest first. A segment's value edge is its clockwise end. Selection
+  (click, Enter) pins one subject in the signal palette (tide → ember).
+  Attention (pointer, focus, ← →) brings one segment forward, dims the
+  others one step and puts its share in the centre.
+
+  CATEGORIES WITHOUT A SECOND SERIES
+  One palette (tide), one tone per segment, stepped by rank: the largest
+  share is the lightest, the smallest the deepest (TONES). The tone repeats
+  the variable the angle already shows (share), so it cannot read as a
+  second series (rejected #9), and it needs no borrowed hues (rejected #2).
+  Identity is carried by separation, not colour: every material leaves a
+  gap between segments, and the legend names them. Ember stays reserved
+  for selection. Rejected: a hue per subject (borrowed, breaks the muted
+  family), cycling two tones (implies pairs), dither density alone (in the
+  dither material it IS the tone, so it is the same decision).
+
+  PER MATERIAL
+  Dither   segments are windows onto one light field lit from the top-left
+           (the field rises ±FIELD toward the light); each window sits a
+           tone step apart. Form comes from a bevel: the outer rim lit on
+           the top-left and shaded bottom-right, the inner lip the reverse.
+           Bayer 8×8 at a 2px pitch, every edge on the cell grid. Hover:
+           the field lifts and the segment gains a shadow side (depth),
+           which falls back through the dither afterglow decay at 15fps.
+  Pixel    the ring is a pixel-art circle on the 8px grid; a cell belongs to
+           the segment its centre falls in, and a one-pixel seam of ground
+           separates segments. Sprite shading: outer rim cells facing the
+           light a step lighter, facing away a step darker; the inner rim
+           reversed. Hover: the segment steps lighter, the pointer is a
+           light with slow ripples (LIGHT, copied from pixel.html).
+  Solid    flat tone per segment and a one-pitch highlight cap on the value
+           edge (the clockwise end), the bar's cap turned around the ring.
+  Gooey    liquid in a ring-shaped tube. Each subject is a slug of liquid
+           whose length is its share; both ends are free surfaces with a
+           gentle concave meniscus that meets the walls at the value
+           (no lids, no round heads). Lit from the top-left, deeper at the
+           walls untouched; the light lives in the liquid, lighter toward
+           the top-left and the outer side, deeper inward; a glint only on
+           the free surfaces. Hover: the slug swells a
+           few px (goo answers attention with shape), others darken a step.
+           Selection: the signal liquid drains from the old slug into a
+           pipe just outside the ring, runs round it as the only goo blob,
+           and fills the new slug from the outer wall.
+
+  CRITIQUE (looked at reading size and at 2×, twice)
+  Tried and rejected myself:
+  - Pixel ring at radius 13/8 cells: lumpy circle with single-pixel jags.
+    12.5/7.5 gives even pixel-art steps.
+  - Pixel seams by "cell centre within half a pixel of the boundary": left
+    orphan pixels and no seam at 12 o'clock. Now each boundary is drawn as
+    a one-pixel line (one cell per major-axis step), left as ground.
+  - Dither field ±0.06 and rim 0.12: the ring read flat. ±0.08 and 0.18
+    give a visible lit outer rim (top-left) and shaded inner lip.
+  - Solid cap in near-white: five bright ticks read as separators. The cap
+    is now each segment's own tone, two steps lighter.
+  - Gooey meniscus 2.2px in a 7px gap: the air pockets read as black
+    lenses. 1.4px in a 6px gap.
+  - Gooey pipe inside the hole: the travelling blob collided with the
+    centre label. The pipe now runs just outside the ring, like the bars'
+    pipe below the baseline.
+  - Hover lift/dim ±0.07: in pixel and solid the hovered segment matched
+    its dimmed bigger neighbour. Now +0.09 / −0.11.
+  Lead review, round 2 (not owner):
+  - Smallest segments too dark: tone floor raised from 0.30 to 0.42.
+  - Pixel ring lumpy on the left: rim shading by a normal threshold made
+    uneven lit/dark stairs. Now shaded by exposed edge (open to top/left
+    lit, bottom/right shaded, inner rim reversed), symmetric about the
+    light. The silhouette itself was already even.
+  - Gooey read as glossy plastic: removed the wall shading and the outer
+    wall glint; the depth now lives in the liquid (radial, deeper inward).
+  Still uncertain:
+  - Rank tones now 0.76…0.42 (steps 0.08–0.09): the smallest segment
+    clears the ground; steps are tighter, so hover relies on LIFT/DIM.
+  - Pixel: a cell belongs to the segment its centre falls in, so arcs are
+    rounded to cells; there is no "remainder pixel" equivalent yet. The
+    hovered segment comes forward by tone alone (no depth), weaker than
+    dither's shadow side.
+  - Gooey: the 6px blob outside the ring is small at reading size.
+  - Dither: the shadow side on hover is the only "forward" cue; the
+    afterglow decay steps it back. Not yet checked with many tiny segments.
+-->
+<style>
+  :root {
+    --ground: #121110;
+    --ink: #ece6da;
+    --label: color-mix(in oklab, var(--ink) 62%, transparent);
+    --rule: color-mix(in oklab, var(--ink) 18%, transparent);
+    --grid: color-mix(in oklab, var(--ink) 7%, transparent);
+    --mono: ui-monospace, 'SF Mono', Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--ground); color: var(--ink); font: 14px/1.5 ui-sans-serif, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  main { max-width: 1160px; margin: 0 auto; padding: 48px 16px 96px; }
+  h1 { font-size: 15px; font-weight: 600; margin: 0 0 4px; }
+  .lede { color: var(--label); margin: 0 0 40px; max-width: 70ch; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(500px, 1fr)); gap: 56px 40px; }
+  figure { margin: 0; min-width: 0; }
+  figcaption { display: flex; gap: 10px; align-items: baseline; margin-bottom: 14px; }
+  figcaption b { font: 500 12px var(--mono); letter-spacing: .02em; }
+  figcaption span { color: var(--label); font-size: 12px; }
+  svg.chart { display: block; overflow: visible; max-width: 100%; height: auto; outline: none; cursor: crosshair; }
+  svg.chart:focus-visible { outline: 1px dashed var(--ink); outline-offset: 8px; }
+  text { font: 10px var(--mono); fill: var(--label); font-variant-numeric: tabular-nums; }
+  text.big { font-size: 22px; fill: var(--ink); letter-spacing: -.01em; }
+  text.on { fill: var(--ink); }
+  .legend rect.hit { fill: transparent; }
+  .light rect { pointer-events: none; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  @media (max-width: 560px) { .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Donut · share of the week</h1>
+  <p class="lede">Study time per subject this week, in four materials. Each subject is one tone of the tide palette, stepped by size, and segments stand apart. Point at a segment or use ← → after focusing a chart: it comes forward and its share shows in the centre. Click or Enter selects it in the signal colour.</p>
+  <div class="grid" id="grid"></div>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="patterns"></defs></svg>
+</main>
+<script>
+  /* ── Data ─────────────────────────────────────────────── */
+  const DATA = [
+    {name: 'Reading', h: 6.5},
+    {name: 'Maths', h: 4.75},
+    {name: 'Science', h: 3.25},
+    {name: 'History', h: 2},
+    {name: 'Languages', h: 1.5},
+  ];
+  const TOTAL = DATA.reduce((s, d) => s + d.h, 0);
+  const SHARE = DATA.map((d) => d.h / TOTAL);
+  const A0 = [], A1 = [];
+  SHARE.reduce((a, s, k) => { A0[k] = a * 2 * Math.PI; A1[k] = (a + s) * 2 * Math.PI; return a + s; }, 0);
+  const pct = (k) => `${Math.round(SHARE[k] * 100)}%`;
+  const hrs = (h) => `${h.toFixed(h % 1 ? (h * 4 % 2 ? 2 : 1) : 0)} h`;
+
+  /* ── Palette: tide, signal ember (src/palettes.ts, ramp.ts SIGNAL) ── */
+  const TIDE = ['#07121f', '#123257', '#2a6c9e', '#79c2d6', '#e3f5ef'];
+  const EMBER = ['#170d12', '#45192a', '#9c3a3c', '#ec8a4f', '#fde3b4'];
+  /** Rank tones on the 0..1 ramp: largest share lightest. Steps ≈ 0.1 (6 dither bands). */
+  const TONES = [0.76, 0.67, 0.58, 0.50, 0.42];
+  const SIGNAL_TONE = 0.62;
+  const LIFT = 0.09, DIM = -0.11; // hover: a step up, others a step down; together they clear the next rank
+
+  // Oklab mixing, so pixel/solid/gooey tones sit between the same stops the dither mixes.
+  const lin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const gam = (c) => (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055);
+  function toLab(hex) {
+    const [r, g, b] = [1, 3, 5].map((i) => lin(parseInt(hex.slice(i, i + 2), 16) / 255));
+    const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+    const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+    const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+    return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
+  }
+  function fromLab([L, a, b]) {
+    const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3, m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3, s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+    const rgb = [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s];
+    return `rgb(${rgb.map((c) => Math.round(255 * Math.min(1, Math.max(0, gam(c))))).join(' ')})`;
+  }
+  const LABS = new Map();
+  const labOf = (hex) => LABS.get(hex) || (LABS.set(hex, toLab(hex)), LABS.get(hex));
+  const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
+  /** A continuous tone on a palette, 0 = deepest stop, 1 = brightest. */
+  function tone(t, pal = TIDE) {
+    const u = clamp(t) * 4, lo = Math.min(3, Math.floor(u)), f = u - lo;
+    const a = labOf(pal[lo]), b = labOf(pal[lo + 1]);
+    return fromLab(a.map((v, i) => v + (b[i] - v) * f));
+  }
+
+  /* ── Motion (src/engine/motion.ts) ─────────────────────── */
+  function bezier(x1, y1, x2, y2) {
+    const A = (p1, p2) => 1 - 3 * p2 + 3 * p1, B = (p1, p2) => 3 * p2 - 6 * p1, Cc = (p1) => 3 * p1;
+    const at = (t, p1, p2) => ((A(p1, p2) * t + B(p1, p2)) * t + Cc(p1)) * t;
+    return (x) => { if (x <= 0) return 0; if (x >= 1) return 1; let lo = 0, hi = 1, t = x; for (let i = 0; i < 24; i++) { t = (lo + hi) / 2; if (at(t, x1, x2) < x) lo = t; else hi = t; } return at(t, y1, y2); };
+  }
+  const EASE = {smooth: bezier(0.22, 1, 0.36, 1), bounce: bezier(0.34, 1.36, 0.64, 1)};
+  const MOTION = {hoverIn: {d: 200, e: EASE.smooth}, hoverOut: {d: 350, e: EASE.bounce}, select: {d: 350, e: EASE.smooth}};
+  /** A tween in ms, retargeted from wherever it is. */
+  const tw = (v) => ({from: v, to: v, t0: -1e9, delay: 0, d: 1, e: EASE.smooth});
+  const twv = (w, now) => { const p = (now - w.t0 - w.delay) / w.d; return p <= 0 ? w.from : p >= 1 ? w.to : w.from + (w.to - w.from) * w.e(p); };
+  const twDone = (w, now) => now >= w.t0 + w.delay + w.d;
+  function retarget(w, to, timing, now, delay = 0) { if (w.to === to) return; const moving = !twDone(w, now); w.from = twv(w, now); w.to = to; w.t0 = now; w.delay = moving ? 0 : delay; w.d = timing.d; w.e = timing.e; }
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ── Geometry ──────────────────────────────────────────── */
+  const CX = 120, CY = 120, R = 104, RI = 64; // outer and inner radius, px
+  const W = 500, H = 240;
+  const at = (a, rho) => [CX + rho * Math.sin(a), CY - rho * Math.cos(a)];
+  const angleOf = (x, y) => { const a = Math.atan2(x - CX, CY - y); return a < 0 ? a + 2 * Math.PI : a; };
+  const segAt = (a) => A1.findIndex((e) => a < e);
+  const f = (n) => +n.toFixed(2);
+  /** An annular sector with a constant-width gap (px) at both ends. */
+  function sector(a0, a1, rIn, rOut, gap) {
+    const dO = Math.asin(gap / 2 / rOut), dI = Math.asin(gap / 2 / rIn);
+    const [ox0, oy0] = at(a0 + dO, rOut), [ox1, oy1] = at(a1 - dO, rOut), [ix1, iy1] = at(a1 - dI, rIn), [ix0, iy0] = at(a0 + dI, rIn);
+    const big = a1 - a0 - 2 * dO > Math.PI ? 1 : 0;
+    return `M${f(ox0)} ${f(oy0)}A${rOut} ${rOut} 0 ${big} 1 ${f(ox1)} ${f(oy1)}L${f(ix1)} ${f(iy1)}A${rIn} ${rIn} 0 ${big} 0 ${f(ix0)} ${f(iy0)}Z`;
+  }
+
+  /* ── Chrome: centre readout and legend ─────────────────── */
+  const LX = 268, LY = CY - 2 * 24 - 4;
+  function chrome() {
+    let s = `<g class="center" pointer-events="none"><text class="big" x="${CX}" y="${CY + 4}" text-anchor="middle"></text><text class="sub" x="${CX}" y="${CY + 22}" text-anchor="middle"></text></g>`;
+    s += `<g class="legend">`;
+    s += `<text x="${LX}" y="${LY - 18}">Subject</text><text x="${LX + 168}" y="${LY - 18}" text-anchor="end">Time</text><text x="${LX + 214}" y="${LY - 18}" text-anchor="end">Share</text>`;
+    s += `<rect x="${LX}" y="${LY - 12}" width="214" height="1" fill="var(--rule)"/>`;
+    DATA.forEach((d, k) => {
+      const y = LY + k * 24;
+      s += `<g class="row" data-k="${k}"><rect class="hit" x="${LX - 6}" y="${y - 8}" width="226" height="24"/><rect class="sw" x="${LX}" y="${y}" width="8" height="8"/>`;
+      s += `<text class="nm" x="${LX + 16}" y="${y + 8}">${d.name}</text><text class="vl" x="${LX + 168}" y="${y + 8}" text-anchor="end">${hrs(d.h)}</text><text class="vl" x="${LX + 214}" y="${y + 8}" text-anchor="end">${pct(k)}</text></g>`;
+    });
+    s += `<rect x="${LX}" y="${LY + 5 * 24 - 4}" width="214" height="1" fill="var(--grid)"/>`;
+    s += `<text x="${LX}" y="${LY + 5 * 24 + 12}">Total</text><text x="${LX + 168}" y="${LY + 5 * 24 + 12}" text-anchor="end">${hrs(TOTAL)}</text><text x="${LX + 214}" y="${LY + 5 * 24 + 12}" text-anchor="end">100%</text>`;
+    return s + `</g>`;
+  }
+
+  /* ═══ DITHER ════════════════════════════════════════════
+   * Bayer 8×8 (src/dither.tsx), 16 bands between neighbouring stops,
+   * whole-cell pitch. The tone of a cell is
+   *   rank tone + FIELD × (how far toward the top-left light)
+   *             + RIM × (rim normal · light), on the outer and inner rims
+   *             + lift (hover glow) or DIM (others while one is active)
+   * and cells are emitted as row runs per fill, so every edge, gap and
+   * rim lands on the cell grid.
+   * ═════════════════════════════════════════════════════ */
+  const DITHER = {pitch: 2, field: 0.08, rim: 0.18, rimWidth: 4, gap: 4, depth: 2, decay: [1, 0.6, 0.3, 0.1, 0], tick: 1000 / 15};
+  const BAYER = Array.from({length: 64}, (_, i) => { const x = i & 7, y = i >> 3; let v = 0; for (let b = 0; b < 3; b++) v |= (((x ^ y) >> b) & 1) << (5 - 2 * b) | ((y >> b) & 1) << (4 - 2 * b); return v; });
+  const patternDefs = document.getElementById('patterns');
+  const madePatterns = new Set();
+  /** The fill for a tone: a stop colour, or a Bayer pattern between two neighbouring stops (M-3). */
+  function ditherFill(t, pal, palName) {
+    const u = clamp(t) * 4; let lo = Math.min(3, Math.floor(u)); let level = Math.round((u - lo) * 16) * 4;
+    if (level === 64) { lo++; level = 0; }
+    if (level === 0) return pal[lo];
+    const id = `d-${palName}-${lo}-${level}`;
+    if (!madePatterns.has(id)) {
+      const p = DITHER.pitch; let runs = '';
+      for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) if (BAYER[y * 8 + x] < level) runs += `M${x * p} ${y * p}h${p}v${p}h${-p}Z`;
+      patternDefs.insertAdjacentHTML('beforeend', `<pattern id="${id}" width="${8 * p}" height="${8 * p}" patternUnits="userSpaceOnUse"><rect width="${8 * p}" height="${8 * p}" fill="${pal[lo]}"/><path d="${runs}" fill="${pal[lo + 1]}"/></pattern>`);
+      madePatterns.add(id);
+    }
+    return `url(#${id})`;
+  }
+
+  function dither(svg, chart) {
+    const body = svg.querySelector('.body');
+    const p = DITHER.pitch, n = R / p, L = -Math.SQRT1_2;
+    // Static per-cell geometry, computed once: segment, field+rim tone offset.
+    const cells = [];
+    for (let j = -n; j < n; j++) for (let i = -n; i < n; i++) {
+      const x = CX + i * p, y = CY + j * p, dx = x + p / 2 - CX, dy = y + p / 2 - CY, d = Math.hypot(dx, dy);
+      if (d < RI || d > R) continue;
+      const a = angleOf(x + p / 2, y + p / 2), k = segAt(a);
+      if (Math.min(a - A0[k], A1[k] - a) * d < DITHER.gap / 2) continue; // the gap between segments
+      const nx = dx / d, ny = dy / d, facing = L * (nx + ny); // rim normal · light, outward
+      let off = DITHER.field * (-(dx + dy) / (Math.SQRT2 * R));
+      if (R - d < DITHER.rimWidth) off += DITHER.rim * facing;
+      if (d - RI < DITHER.rimWidth) off -= DITHER.rim * facing;
+      cells.push({x, y, k, off});
+    }
+    const glow = DATA.map(() => ({on: false, released: null}));
+    let timer = 0;
+    const glowOf = (g, tick) => (g.on ? 1 : g.released === null ? 0 : DITHER.decay[Math.min(DITHER.decay.length - 1, tick - g.released)]);
+    const tickNow = () => Math.floor(performance.now() / DITHER.tick);
+
+    function paint() {
+      const {active, selected} = chart.state, tick = tickNow();
+      const look = DATA.map((_, k) => {
+        const g = glowOf(glow[k], tick);
+        const lift = active !== null && k !== active ? DIM : g * LIFT;
+        return {g, lift: Math.round(lift * 64) / 64, sel: k === selected};
+      });
+      const paths = new Map(), shadows = new Map();
+      const add = (map, key, x, y, w) => map.set(key, (map.get(key) || '') + `M${x} ${y}h${w}v${p}h${-w}Z`);
+      let run = null;
+      const flush = () => { if (run) add(paths, run.fill, run.x, run.y, run.w); run = null; };
+      for (const c of cells) {
+        const lk = look[c.k];
+        const base = lk.sel ? SIGNAL_TONE : TONES[c.k];
+        const fill = lk.sel ? ditherFill(base + c.off + lk.lift, EMBER, 'ember') : ditherFill(base + c.off + lk.lift, TIDE, 'tide');
+        if (run && run.fill === fill && run.y === c.y && run.x + run.w === c.x) run.w += p;
+        else { flush(); run = {fill, x: c.x, y: c.y, w: p}; }
+        // The shadow side: a raised segment shows its depth to the bottom-right, stepping back as the glow decays.
+        const depth = Math.round(lk.g * DITHER.depth) * p;
+        if (depth) add(shadows, `${depth}|${lk.sel ? EMBER[1] : TIDE[1]}`, c.x + depth, c.y + depth, p);
+      }
+      flush();
+      let s = '';
+      for (const [key, d] of shadows) s += `<path d="${d}" fill="${key.split('|')[1]}"/>`;
+      for (const [fill, d] of paths) s += `<path d="${d}" fill="${fill}"/>`;
+      body.innerHTML = s;
+      const decaying = glow.some((g) => !g.on && g.released !== null && glowOf(g, tick) > 0);
+      glow.forEach((g) => { if (!g.on && g.released !== null && glowOf(g, tick) === 0) g.released = null; });
+      clearTimeout(timer);
+      if (decaying) timer = setTimeout(paint, DITHER.tick);
+    }
+    return {
+      swatch: (k) => (k === chart.state.selected ? ditherFill(SIGNAL_TONE, EMBER, 'ember') : ditherFill(TONES[k], TIDE, 'tide')),
+      update(prev) {
+        const tick = tickNow();
+        glow.forEach((g, k) => {
+          const on = k === chart.state.active;
+          if (on) { g.on = true; g.released = null; }
+          else if (g.on) { g.on = false; g.released = reduced ? null : tick; }
+        });
+        paint();
+      },
+    };
+  }
+
+  /* ═══ PIXEL ═════════════════════════════════════════════
+   * A pixel-art ring on the 8px grid: a cell is in the ring if its centre
+   * is; it belongs to the segment its centre falls in; cells whose centre
+   * lies within half a pixel of a boundary are left as a seam of ground.
+   * Sprite shading by the top-left light on the rim cells only.
+   * ═════════════════════════════════════════════════════ */
+  const PIX = {p: 8, outer: 12.5, inner: 7.5, shade: 0.08};
+  function pixel(svg, chart) {
+    const body = svg.querySelector('.body'), layer = svg.querySelector('.light');
+    const {p} = PIX, n = Math.ceil(PIX.outer), L = -Math.SQRT1_2;
+    const inRing = (i, j) => { const d = Math.hypot(i + 0.5, j + 0.5); return d >= PIX.inner && d <= PIX.outer; };
+    // Seams: each boundary drawn as a one-pixel line, the way pixel art draws a line
+    // (one cell per step along its major axis), then left as ground.
+    const seam = new Set();
+    A0.forEach((a) => {
+      const dx = Math.sin(a), dy = -Math.cos(a), major = Math.max(Math.abs(dx), Math.abs(dy));
+      for (let s = 0; s <= n + 1; s += 1) {
+        const u = (s + 0.5) / major, x = dx * u, y = dy * u; // cell centres along the major axis
+        if (u < PIX.inner - 1 || u > PIX.outer + 1) continue;
+        seam.add(`${Math.floor(x + 1e-9)},${Math.floor(y + 1e-9)}`);
+      }
+    });
+    const cells = [];
+    for (let j = -n; j < n; j++) for (let i = -n; i < n; i++) {
+      if (!inRing(i, j) || seam.has(`${i},${j}`)) continue;
+      const cx = (i + 0.5) * p, cy = (j + 0.5) * p, d = Math.hypot(cx, cy);
+      const a = angleOf(CX + cx, CY + cy), k = segAt(a);
+      const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+      const outer = nb.some(([u, v]) => Math.hypot(i + u + 0.5, j + v + 0.5) > PIX.outer);
+      const inner = nb.some(([u, v]) => Math.hypot(i + u + 0.5, j + v + 0.5) < PIX.inner);
+      // Sprite shading by exposed edge, as on the bars: an outer cell open to the top or left is lit,
+      // open to the bottom or right is shaded; the inner rim the reverse. Open on both kinds of side
+      // (the cells on the light's diagonal) stays mid. Symmetric about the light, so the stairs read even.
+      const open = (u, v) => { const dd = Math.hypot(i + u + 0.5, j + v + 0.5); return outer ? dd > PIX.outer : inner ? dd < PIX.inner : false; };
+      const toLight = open(-1, 0) || open(0, -1), away = open(1, 0) || open(0, 1);
+      const lit = outer ? toLight && !away : away && !toLight, dark = outer ? away && !toLight : toLight && !away;
+      const shade = lit ? PIX.shade : dark ? -PIX.shade : 0;
+      const r = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+      r.setAttribute('x', CX + i * p); r.setAttribute('y', CY + j * p); r.setAttribute('width', p); r.setAttribute('height', p);
+      body.appendChild(r);
+      cells.push({r, k, shade, cx: CX + cx, cy: CY + cy});
+    }
+    function paint() {
+      const {active, selected} = chart.state;
+      for (const c of cells) {
+        const sel = c.k === selected;
+        const lift = active === null ? 0 : c.k === active ? LIFT : DIM;
+        c.r.setAttribute('fill', tone((sel ? SIGNAL_TONE : TONES[c.k]) + c.shade + lift, sel ? EMBER : TIDE));
+      }
+    }
+    pointerLight(svg, layer, cells);
+    return {swatch: (k) => (k === chart.state.selected ? tone(SIGNAL_TONE, EMBER) : tone(TONES[k])), update: paint};
+  }
+
+  /* Pointer light, as in pixel.html: near glow plus slow, soft ripples. */
+  const LIGHT = {radius: 26, near: 0.5, speed: 140, ring: 12, wave: 0.22, life: 900, every: 160, steps: 8, ceiling: 0.5};
+  function pointerLight(svg, layer, ringCells) {
+    const cells = ringCells.map((c) => {
+      const r = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+      ['x', 'y', 'width', 'height'].forEach((a) => r.setAttribute(a, c.r.getAttribute(a)));
+      r.setAttribute('fill', TIDE[4]); r.setAttribute('opacity', '0');
+      layer.appendChild(r);
+      return {r, cx: c.cx, cy: c.cy, o: 0};
+    });
+    let pointer = null, lastCell = '', lastWave = 0, frame = 0;
+    const waves = [];
+    function draw(now) {
+      frame = 0;
+      for (let k = waves.length - 1; k >= 0; k--) if (now - waves[k].t > LIGHT.life) waves.splice(k, 1);
+      let alive = false;
+      for (const c of cells) {
+        let v = 0;
+        if (pointer) { const d = Math.hypot(c.cx - pointer.x, c.cy - pointer.y); if (d < LIGHT.radius) v = LIGHT.near * (0.5 + 0.5 * Math.cos(Math.PI * d / LIGHT.radius)); }
+        for (const w of waves) {
+          const age = (now - w.t) / 1000, off = Math.abs(Math.hypot(c.cx - w.x, c.cy - w.y) - LIGHT.speed * age);
+          if (off < LIGHT.ring) v += LIGHT.wave * (0.5 + 0.5 * Math.cos(Math.PI * off / LIGHT.ring)) * (1 - (age / (LIGHT.life / 1000)) ** 2);
+        }
+        const q = (Math.round(Math.min(1, v) * LIGHT.steps) / LIGHT.steps) * LIGHT.ceiling;
+        if (q !== c.o) { c.r.setAttribute('opacity', q); c.o = q; }
+        if (q > 0) alive = true;
+      }
+      if (waves.length || alive) frame = requestAnimationFrame(draw);
+    }
+    const kick = () => { if (!frame) frame = requestAnimationFrame(draw); };
+    svg.addEventListener('pointermove', (e) => {
+      pointer = toLocal(svg, e);
+      const key = `${Math.floor(pointer.x / PIX.p)},${Math.floor(pointer.y / PIX.p)}`, now = performance.now();
+      if (!reduced && key !== lastCell && now - lastWave > LIGHT.every) { waves.push({x: pointer.x, y: pointer.y, t: now}); lastWave = now; }
+      lastCell = key; kick();
+    });
+    svg.addEventListener('pointerleave', () => { pointer = null; kick(); });
+  }
+
+  /* ═══ SOLID ═════════════════════════════════════════════
+   * The baseline (src/material/solid.tsx): a flat body per segment and a
+   * one-pitch highlight cap on the value edge, its clockwise end. Hover:
+   * the body steps lighter, the others a step darker.
+   * ═════════════════════════════════════════════════════ */
+  const SOLID = {gap: 4, cap: 2};
+  function solid(svg, chart) {
+    const body = svg.querySelector('.body');
+    const segs = DATA.map((_, k) => {
+      const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      const dO = Math.asin(SOLID.gap / 2 / R), dI = Math.asin(SOLID.gap / 2 / RI);
+      // The cap: the last SOLID.cap px of the segment, constant width along the end edge.
+      const cO = Math.asin((SOLID.gap / 2 + SOLID.cap) / R), cI = Math.asin((SOLID.gap / 2 + SOLID.cap) / RI);
+      const [a, b, c, d] = [at(A1[k] - cO, R), at(A1[k] - dO, R), at(A1[k] - dI, RI), at(A1[k] - cI, RI)];
+      g.innerHTML = `<path d="${sector(A0[k], A1[k], RI, R, SOLID.gap)}"/><path class="cap" d="M${a.map(f)}A${R} ${R} 0 0 1 ${b.map(f)}L${c.map(f)}A${RI} ${RI} 0 0 0 ${d.map(f)}Z"/>`;
+      body.appendChild(g);
+      return g;
+    });
+    function paint() {
+      const {active, selected} = chart.state;
+      segs.forEach((g, k) => {
+        const pal = k === selected ? EMBER : TIDE, t = k === selected ? SIGNAL_TONE : TONES[k];
+        const lift = active === null ? 0 : k === active ? LIFT : DIM;
+        g.children[0].setAttribute('fill', tone(t + lift, pal));
+        g.children[1].setAttribute('fill', tone(t + lift + 0.2, pal));
+      });
+    }
+    return {swatch: (k) => (k === chart.state.selected ? tone(SIGNAL_TONE, EMBER) : tone(TONES[k])), update: paint};
+  }
+
+  /* ═══ GOOEY ═════════════════════════════════════════════
+   * Liquid in a ring-shaped tube. A slug per subject: outer and inner
+   * walls along the ring, and two free surfaces (its ends) with a gentle
+   * concave meniscus that meets both walls exactly at the value. Light
+   * from the top-left across the whole ring; the walls are a step deeper
+   * than the core (jelly body); a glint rides the lit outer wall and
+   * each surface.
+   *   hover   the slug swells (outer and inner wall move apart a few px);
+   *           in direct, out on the bounce ease. Others darken a step.
+   *   select  communicating vessels: the old slug drains its signal liquid
+   *           outward into a pipe round the ring, a goo blob runs around
+   *           the pipe the short way, and fills the new slug inward.
+   * ═════════════════════════════════════════════════════ */
+  const GOOEY = {gap: 6, meniscus: 1.4, swell: 2.5, pipe: R + 9, blob: {len: 0.2, h: 6, travel: 300, trail: 40, fillAt: 0.6, fill: 220, drain: 160}, goo: {blur: 2, contrast: 18}, wall: 0.28, glint: 0.55};
+  function slug(a0, a1, rIn, rOut) {
+    const g = GOOEY.gap, dO = Math.asin(g / 2 / rOut), dI = Math.asin(g / 2 / rIn), rm = (rIn + rOut) / 2, dM = Math.asin(g / 2 / rm);
+    const dip = (2 * GOOEY.meniscus) / rm; // quadratic control at twice the dip
+    const [ox0, oy0] = at(a0 + dO, rOut), [ox1, oy1] = at(a1 - dO, rOut), [ix1, iy1] = at(a1 - dI, rIn), [ix0, iy0] = at(a0 + dI, rIn);
+    const [qx1, qy1] = at(a1 - dM - dip, rm), [qx0, qy0] = at(a0 + dM + dip, rm);
+    const big = a1 - a0 - 2 * dO > Math.PI ? 1 : 0;
+    const end = `M${f(ox1)} ${f(oy1)}Q${f(qx1)} ${f(qy1)} ${f(ix1)} ${f(iy1)}`, start = `M${f(ix0)} ${f(iy0)}Q${f(qx0)} ${f(qy0)} ${f(ox0)} ${f(oy0)}`;
+    return {
+      d: `M${f(ox0)} ${f(oy0)}A${f(rOut)} ${f(rOut)} 0 ${big} 1 ${f(ox1)} ${f(oy1)}Q${f(qx1)} ${f(qy1)} ${f(ix1)} ${f(iy1)}A${f(rIn)} ${f(rIn)} 0 ${big} 0 ${f(ix0)} ${f(iy0)}Q${f(qx0)} ${f(qy0)} ${f(ox0)} ${f(oy0)}Z`,
+      surfaces: end + start,
+    };
+  }
+  let gooId = 0;
+  function gooey(svg, chart) {
+    const body = svg.querySelector('.body'), id = `goo${gooId++}`, NS = 'http://www.w3.org/2000/svg';
+    const icpt = Math.round((0.5 - (GOOEY.goo.contrast * 5) / 12) * 100) / 100;
+    // The light lives in the liquid: lighter toward the top-left (the slug gradient) and toward the
+    // outer side, deeper inward. No shading on the tube walls, so it reads as liquid, not a glossy torus.
+    let defs = `<radialGradient id="${id}-depth" gradientUnits="userSpaceOnUse" cx="${CX}" cy="${CY}" r="${R + GOOEY.swell}">
+      <stop offset="${(RI - GOOEY.swell) / (R + GOOEY.swell)}" stop-color="${TIDE[0]}" stop-opacity=".34"/><stop offset="${(RI + R) / 2 / (R + GOOEY.swell)}" stop-color="${TIDE[0]}" stop-opacity=".06"/>
+      <stop offset="1" stop-color="${TIDE[4]}" stop-opacity=".1"/></radialGradient>
+      <filter id="${id}-goo" filterUnits="userSpaceOnUse" x="${CX - R - 20}" y="${CY - R - 20}" width="${2 * R + 40}" height="${2 * R + 40}" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="${GOOEY.goo.blur}"/><feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 ${GOOEY.goo.contrast} ${icpt}"/></filter>`;
+    DATA.forEach((_, k) => (defs += `<linearGradient id="${id}-s${k}" gradientUnits="userSpaceOnUse" x1="${CX - R}" y1="${CY - R}" x2="${CX + R}" y2="${CY + R}"><stop offset="0"/><stop offset=".5"/><stop offset="1"/></linearGradient>`));
+    defs += `<linearGradient id="${id}-sig" gradientUnits="userSpaceOnUse" x1="${CX - R}" y1="${CY - R}" x2="${CX + R}" y2="${CY + R}"><stop offset="0" stop-color="${tone(SIGNAL_TONE + 0.14, EMBER)}"/><stop offset=".5" stop-color="${tone(SIGNAL_TONE, EMBER)}"/><stop offset="1" stop-color="${tone(SIGNAL_TONE - 0.14, EMBER)}"/></linearGradient>`;
+    body.innerHTML = `<defs>${defs}</defs><g class="slugs"></g><g class="goo" fill="${tone(SIGNAL_TONE, EMBER)}" filter="${reduced ? '' : `url(#${id}-goo)`}"></g>`;
+    const slugsG = body.querySelector('.slugs'), gooG = body.querySelector('.goo');
+    const segs = DATA.map((_, k) => {
+      const g = document.createElementNS(NS, 'g');
+      g.innerHTML = `<path class="liq" fill="url(#${id}-s${k})"/><path class="sig" fill="url(#${id}-sig)"/><path class="depth" fill="url(#${id}-depth)"/><path class="sf" fill="none" stroke="${TIDE[4]}" stroke-width="1" stroke-linecap="round"/>`;
+      slugsG.appendChild(g);
+      return {g, parts: [...g.children], stops: [...svg.querySelectorAll(`#${id}-s${k} stop`)], swell: tw(0), shade: tw(0)};
+    });
+    const blobPath = document.createElementNS(NS, 'path');
+    blobPath.setAttribute('fill', 'none'); blobPath.setAttribute('stroke', tone(SIGNAL_TONE, EMBER)); blobPath.setAttribute('stroke-width', GOOEY.blob.h); blobPath.setAttribute('stroke-linecap', 'round');
+    gooG.appendChild(blobPath);
+    const sel = {now: null, blob: null, drain: null, fill: tw(1)};
+    let frame = 0;
+    const mid = (k) => (A0[k] + A1[k]) / 2;
+
+    function draw(now) {
+      frame = 0;
+      let moving = false;
+      segs.forEach((s, k) => {
+        const sw = twv(s.swell, now), sh = twv(s.shade, now);
+        if (!twDone(s.swell, now) || !twDone(s.shade, now)) moving = true;
+        const rIn = RI - sw, rOut = R + sw, shape = slug(A0[k], A1[k], rIn, rOut);
+        const [liq, sig, depth, sf] = s.parts;
+        liq.setAttribute('d', shape.d); depth.setAttribute('d', shape.d);
+        const t = TONES[k] + sh;
+        [t + 0.16, t, t - 0.13].forEach((v, i) => s.stops[i].setAttribute('stop-color', tone(v)));
+        // Glint only on the free surfaces (the menisci), where liquid meets air.
+        sf.setAttribute('d', shape.surfaces); sf.setAttribute('stroke-opacity', GOOEY.glint * (0.6 + 2 * Math.max(0, sh)));
+        // The signal liquid: full in the selected slug, rising or draining against the outer wall.
+        let level = 0;
+        if (k === sel.now) level = twv(sel.fill, now);
+        if (sel.drain && k === sel.drain.k) level = twv(sel.drain.level, now);
+        sig.setAttribute('d', level > 0.01 ? slug(A0[k], A1[k], rOut - (rOut - rIn) * level, rOut).d : '');
+      });
+      if (!twDone(sel.fill, now)) moving = true;
+      if (sel.drain) { if (twDone(sel.drain.level, now)) sel.drain = null; else moving = true; }
+      if (sel.blob) {
+        const l = twv(sel.blob.l, now), r = twv(sel.blob.r, now);
+        if (twDone(sel.blob.l, now) && twDone(sel.blob.r, now)) { sel.blob = null; blobPath.setAttribute('d', ''); }
+        else {
+          moving = true;
+          const lo = Math.min(l, r), hi = Math.max(l, r), [x0, y0] = at(lo, GOOEY.pipe), [x1, y1] = at(hi, GOOEY.pipe);
+          blobPath.setAttribute('d', `M${f(x0)} ${f(y0)}A${GOOEY.pipe} ${GOOEY.pipe} 0 ${hi - lo > Math.PI ? 1 : 0} 1 ${f(x1)} ${f(y1)}`);
+        }
+      }
+      if (moving) frame = requestAnimationFrame(draw);
+    }
+    const kick = () => { if (!frame) frame = requestAnimationFrame(draw); };
+
+    return {
+      swatch: (k) => (k === chart.state.selected ? tone(SIGNAL_TONE, EMBER) : tone(TONES[k])),
+      update() {
+        const now = performance.now(), {active, selected} = chart.state;
+        segs.forEach((s, k) => {
+          const on = k === active;
+          const timing = reduced ? {d: 1, e: EASE.smooth} : on ? MOTION.hoverIn : MOTION.hoverOut;
+          retarget(s.swell, on && !reduced ? GOOEY.swell : 0, timing, now);
+          retarget(s.shade, active === null ? 0 : on ? LIFT : DIM, reduced ? {d: 1, e: EASE.smooth} : MOTION.hoverIn, now);
+        });
+        if (selected !== sel.now) {
+          const from = sel.now;
+          if (!reduced && from !== null && selected !== null) {
+            // The short way round the pipe; leading edge stiff, trailing edge lets go late.
+            let a = mid(from), b = mid(selected);
+            if (b - a > Math.PI) b -= 2 * Math.PI; else if (a - b > Math.PI) b += 2 * Math.PI;
+            const half = GOOEY.blob.len / 2, cw = b > a, T = {d: GOOEY.blob.travel, e: EASE.smooth};
+            const l = tw(a - half), r = tw(a + half);
+            retarget(l, b - half, T, now, cw ? GOOEY.blob.trail : 0);
+            retarget(r, b + half, T, now, cw ? 0 : GOOEY.blob.trail);
+            sel.blob = {l, r};
+            const level = tw(1); retarget(level, 0, {d: GOOEY.blob.drain, e: EASE.smooth}, now);
+            sel.drain = {k: from, level};
+            sel.fill = tw(0); retarget(sel.fill, 1, {d: GOOEY.blob.fill, e: EASE.smooth}, now, GOOEY.blob.travel * GOOEY.blob.fillAt);
+          } else {
+            // First selection fills from the outer wall; clearing drains back. Reduced motion: in place.
+            sel.blob = null;
+            if (selected === null && from !== null && !reduced) { const level = tw(1); retarget(level, 0, {d: GOOEY.blob.drain, e: EASE.smooth}, now); sel.drain = {k: from, level}; }
+            sel.fill = tw(reduced || selected === null ? 1 : 0);
+            if (!reduced && selected !== null) retarget(sel.fill, 1, {d: GOOEY.blob.fill, e: EASE.smooth}, now);
+          }
+          sel.now = selected;
+        }
+        kick();
+      },
+    };
+  }
+
+  /* ── Charts: one keyboard stop each, ← → between segments ── */
+  const toLocal = (svg, e) => { const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; return pt.matrixTransform(svg.getScreenCTM().inverse()); };
+  const MATERIALS = [
+    ['Dither', 'windows onto one light field from the top-left; lit outer rim, shaded inner lip', dither],
+    ['Pixel', 'a pixel-art ring on the 8px grid, sprite-shaded rims; the pointer is a light', pixel],
+    ['Solid', 'flat tones, a highlight cap on each value edge', solid],
+    ['Gooey', 'liquid slugs in a ring tube, meniscus at both ends; selection runs round the pipe', gooey],
+  ];
+  const grid = document.getElementById('grid');
+  MATERIALS.forEach(([name, note, make], m) => {
+    grid.insertAdjacentHTML('beforeend', `<figure><figcaption><b>${m + 1} · ${name}</b><span>${note}</span></figcaption>
+      <svg class="chart" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" tabindex="0" role="img" aria-label="${name} donut: study time per subject this week, ${hrs(TOTAL)} in total. Use left and right arrows to read each subject; Enter selects." ${name === 'Pixel' ? 'shape-rendering="crispEdges"' : ''}>
+        <g class="body" ${name === 'Dither' ? 'shape-rendering="crispEdges"' : ''}></g><g class="light"></g>${chrome()}
+      </svg><div class="sr" aria-live="polite"></div></figure>`);
+    const fig = grid.lastElementChild, svg = fig.querySelector('svg'), live = fig.querySelector('.sr');
+    const chart = {state: {active: null, selected: null}};
+    const mat = make(svg, chart);
+    const big = svg.querySelector('.center .big'), sub = svg.querySelector('.center .sub');
+    const rows = [...svg.querySelectorAll('.legend .row')];
+    function set(next, announce = false) {
+      const prev = {...chart.state};
+      Object.assign(chart.state, next);
+      const {active, selected} = chart.state;
+      if (prev.active === active && prev.selected === selected) return;
+      mat.update(prev);
+      const k = active ?? selected;
+      big.textContent = k === null ? hrs(TOTAL) : pct(k);
+      sub.textContent = k === null ? 'this week' : `${DATA[k].name} · ${hrs(DATA[k].h)}`;
+      rows.forEach((row, i) => {
+        row.querySelector('.sw').setAttribute('fill', mat.swatch(i));
+        row.querySelectorAll('text').forEach((t) => t.classList.toggle('on', i === active || (active === null && i === selected)));
+      });
+      if (announce && k !== null) live.textContent = `${DATA[k].name}, ${hrs(DATA[k].h)}, ${pct(k)} of the week${k === selected ? ', selected' : ''}.`;
+    }
+    function hit(e) {
+      const pt = toLocal(svg, e);
+      const row = e.target.closest?.('.row');
+      if (row) return +row.dataset.k;
+      const d = Math.hypot(pt.x - CX, pt.y - CY);
+      return d >= RI - 4 && d <= R + 6 ? segAt(angleOf(pt.x, pt.y)) : null;
+    }
+    svg.addEventListener('pointermove', (e) => set({active: hit(e)}));
+    svg.addEventListener('pointerleave', () => set({active: null}));
+    svg.addEventListener('click', (e) => { const k = hit(e); if (k !== null) set({selected: chart.state.selected === k ? null : k, active: k}, true); });
+    svg.addEventListener('focus', () => set({active: chart.state.selected ?? 0}, true));
+    svg.addEventListener('blur', () => set({active: null}));
+    svg.addEventListener('keydown', (e) => {
+      const n = DATA.length, k = chart.state.active ?? 0;
+      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') set({active: (k + 1) % n}, true);
+      else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') set({active: (k + n - 1) % n}, true);
+      else if (e.key === 'Enter' || e.key === ' ') set({selected: chart.state.selected === k ? null : k}, true);
+      else if (e.key === 'Escape') set({selected: null}, true);
+      else return;
+      e.preventDefault();
+    });
+    // First paint at rest.
+    chart.state.active = -1; set({active: null});
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,628 @@
+<!doctype html>
+<!--
+  RANKED BARS · prototype, round 1 (agent critique; not owner-reviewed)
+
+  SEMANTICS
+  - Mark: one horizontal bar per topic; length from the zero axis is the value.
+    The value edge is the bar's right end; the number sits just past it.
+  - Rank is position. Rank numbers (01–08) stay fixed in their lanes; topic
+    names and bars travel with the row, so a re-rank reads as rows moving
+    between fixed places, not as the ranks being renumbered.
+  - Selection (Enter/Space or click): pins a topic in the signal palette
+    (tide → ember) so you can follow it through a re-rank. Hover / keyboard
+    focus is attention: that row lifts, the others dim one step.
+
+  LIGHT (M-4, top-left) ON A HORIZONTAL BAR
+  - The bar is the same oblique prism as the approved column, turned on its
+    side; the projection does not turn. So the lit face is the long TOP face
+    (it faces the light), and the shadow side is the value END (it faces right,
+    away from the light). The value edge is therefore the boundary between the
+    front face and its shadow end, not a lit cap. Rejected myself: moving the
+    bright cap to the value end to keep "cap = value" — that needs a light from
+    the right and would mix two light directions on one page.
+
+  DITHER: the light field
+  - Each row carries the same field, lit from above across the bar's thickness
+    (bright under the top face, deeper at the foot), and the field is constant
+    along the value axis. Rejected: one plot-wide field lit from above (as the
+    columns use) — rows higher on the page would be lighter, so tone would encode
+    rank, a second series (rejected #9). Rejected: a field along the value axis
+    (dark at zero, bright at the tip) — it is the column field's value-axis
+    analogue, but on its side it means a light from the right (breaks M-4).
+  - The tone moves with the bar but the Bayer grid is anchored to the canvas
+    (M-5): bars are drawn in absolute coordinates, snapped to the 2px pitch, so
+    a travelling row passes through the cell grid; cells switch, never slide.
+  - Personality kept from the material: cells a growing bar reveals arrive
+    sparse and fill in over 4 ticks (15fps); the hovered row lifts at once and
+    falls back through the decay on release.
+
+  PIXEL
+  - The approved sprite turned on its side. Across the thickness the light is
+    kept: top row a step lighter, bottom row a step darker (the upright
+    sprite's left/right columns). Along the value axis the sprite's structure
+    is kept: a dark foot pixel column against the axis (contact, as the upright
+    foot on the baseline) and a lit cap column at the value end with its two
+    outer corner pixels at half strength (exactly the upright cap). The
+    remainder is the cap as a narrower pixel.
+  - Travel moves in whole 8px pixels (the medium's own step). Pointer light and
+    slow ripples with the exact LIGHT constants of pixel.html; keyboard focus puts
+    the light on the focused bar's cap.
+
+  SOLID
+  - Flat body plus a one-cell highlight cap at the value end (the solid
+    material's value edge, a data mark rather than lighting).
+
+  GOOEY
+  - A level gauge lying on its side: a faint vessel track the full length,
+    liquid from the axis to the value. Rounded foot at the axis, square
+    shoulders at the leading edge, whose surface has the 1.2px meniscus: it
+    meets both walls exactly at the value and only dips back between them.
+    Light from above: a vertical light → body → shadow gradient across the
+    thickness, a faint glint on the top inner wall (the wall facing the light),
+    and the surface glint on the leading edge. The edge sloshes in proportion
+    to how fast the level travels and calms within the decoration tail.
+    No goo merge here: nothing in this chart transfers liquid between rows.
+
+  MOTION (motion.ts roles)
+  - Re-rank: every row travels to its new lane on 400ms smooth-out (no
+    overshoot); lengths grow on 400ms / shrink on 250ms; stagger 40ms by new
+    rank, 280ms total, so the last row lands at 680ms (< 700ms budget).
+    A retarget mid-flight continues from where things are, without waiting.
+    Crossing rows: risers draw above fallers; the active/selected row on top.
+  - Hover in 200ms direct; out 350ms (pixel/solid/gooey lift eases out with
+    the 4% bounce — decoration, never data).
+  - Reduced motion: rows jump to their ranks; hover lift/dim still show; no
+    ripples, slosh, fill-in or glow trail.
+
+  Review notes (looked at in the browser at ~1:1 and zoomed; frames frozen
+  mid re-rank at 260/300/330ms; hover, keyboard, pin and re-rank exercised)
+  - Pixel, first draw: shaded end column, no foot. At reading size the bars
+    read as three-stripe solid bars, "no pixelation anywhere" again (#8): the
+    only 8px step was a dim notch at the end. Also tried dropping the corner
+    pixels outright: a clearer step, but a new silhouette not in the family.
+    Compared with pixel.html at 1:1: the upright sprite reads as pixels because
+    of distinct 8px blocks at BOTH ends (dark foot, lit cap). Rotated that
+    structure; the medium now reads first. Cost: the lit cap at the value end
+    is a cap convention, not physical light from the top-left, so pixel and
+    dither disagree about whether the value end is lit (see uncertain).
+  - Dither, first draw: face field 0.76 → 0.42 made the face's top as pale as
+    the cap, and the cap edge dissolved. Lowered to 0.64 → 0.36; the lit top
+    face now separates from the front face as in the columns.
+  - Re-rank, first draw: rows crossing at mid-travel printed names and values
+    over each other. Now a row passing under another fades its text while
+    they overlap (risers draw above fallers), so text never doubles.
+  - Dither fill-in: a bar that grows reveals a darker sparse stretch that
+    fills in over 4 ticks; it is the approved personality, but on a long
+    horizontal growth it is a visible dark trailing band for ~250ms.
+  - Gooey: the vessel track (7% ink) is what makes a still frame read as a
+    gauge rather than solid-with-gradient (#5). While rows cross, two tracks
+    overlap and briefly darken; tolerable, not lovely.
+
+  Lead review, round 2 (not the owner)
+  - Pixel still read as striped solid bars (#8). The bars stay 3 pixels thick;
+    now every other pixel of the lit top row and of the shaded bottom row steps
+    one tone (offset a pixel between the rows; the middle row stays plain), so
+    the 8px grid reads along the whole length, not only at the cap.
+  - Dither: the 6px near-white top face with fine texture was a glittering
+    rail. Now a 3px face filled one dither step above the body's top tone
+    (0.74 vs 0.64), no texture; the body's field carries the form.
+  - Gooey: the full-height surface glint (0.9) risked reading as a lid line.
+    Now 1px, on the meniscus's upper half only (the part facing the light),
+    fading downward, at 0.45.
+
+  STILL UNCERTAIN
+  - Pixel: whether the alternating tone along the length crosses into "busy
+    detail" (#11); it is one tone step, no glint, seam or bevel.
+  - Light at the value end: dither puts it in shadow (physical prism), pixel
+    lights it (sprite cap convention). One of them should probably yield.
+  - The dither top face is now quieter than the columns' caps; the family
+    resemblance between upright and horizontal dither is weaker.
+  - Pixel travel in whole 8px steps is honest to the grid but is the steppiest
+    motion on the page; a 4px half-step is the fallback.
+  - Gooey liquid lying on its side ignores gravity (it is a gauge, not a
+    tank); the leading-edge meniscus is the convention that sells it.
+  - Value numbers show the new value at once and ride the bar end (they never
+    count); the gooey numbers sit on the vessel track, not on bare ground (M-6).
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Ranked bars · four materials</title>
+<style>
+  :root {
+    --ground: #121110;
+    --ink: #ece6da;
+    --label: color-mix(in oklab, var(--ink) 62%, transparent);
+    --quiet: color-mix(in oklab, var(--ink) 38%, transparent);
+    --rule: color-mix(in oklab, var(--ink) 18%, transparent);
+    --grid: color-mix(in oklab, var(--ink) 7%, transparent);
+    /* tide (default) and its signal, ember (ramp.ts SIGNAL) */
+    --t0: #07121f; --t1: #123257; --t2: #2a6c9e; --t3: #79c2d6; --t4: #e3f5ef;
+    --e0: #170d12; --e1: #45192a; --e2: #9c3a3c; --e3: #ec8a4f; --e4: #fde3b4;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--ground); color: var(--ink); font: 14px/1.5 ui-sans-serif, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  main { max-width: 1160px; margin: 0 auto; padding: 48px 16px 96px; }
+  h1 { font-size: 15px; font-weight: 600; margin: 0 0 4px; }
+  .lede { color: var(--label); margin: 0 0 24px; max-width: 72ch; }
+  .bar-controls { display: flex; gap: 12px; align-items: center; margin: 0 0 32px; }
+  .bar-controls button { font: 500 11px ui-monospace, 'SF Mono', Menlo, monospace; color: var(--ink); background: transparent; border: 1px solid var(--rule); padding: 6px 10px; cursor: pointer; }
+  .bar-controls button:hover { border-color: var(--label); }
+  .bar-controls button:focus-visible { outline: 1px solid var(--t3); outline-offset: 2px; }
+  .bar-controls span { color: var(--label); font: 11px ui-monospace, 'SF Mono', Menlo, monospace; font-variant-numeric: tabular-nums; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(520px, 100%), 1fr)); gap: 48px 40px; }
+  figure { margin: 0; min-width: 0; }
+  figcaption { display: flex; gap: 10px; align-items: baseline; margin-bottom: 14px; }
+  figcaption b { font: 500 12px ui-monospace, 'SF Mono', Menlo, monospace; letter-spacing: .02em; }
+  figcaption span { color: var(--label); font-size: 12px; }
+  svg { display: block; overflow: visible; max-width: 100%; height: auto; }
+  svg.chart:focus { outline: none; }
+  svg.chart:focus-visible { outline: 1px solid var(--rule); outline-offset: 8px; }
+  text { font: 10px ui-monospace, 'SF Mono', Menlo, monospace; fill: var(--label); font-variant-numeric: tabular-nums; }
+  text.rank { fill: var(--quiet); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Ranked bars · four materials</h1>
+  <p class="lede">A leaderboard: lessons completed per topic, sorted. Rank places stay put; topics travel between them when the ranking changes. Hover or focus a chart and use the arrow keys to read a row; Enter pins a topic in the signal colour so you can follow it through a re-rank.</p>
+  <div class="bar-controls">
+    <button id="rerank" type="button">Rank by October</button>
+    <span id="period">September · lessons completed</span>
+  </div>
+  <div class="grid" id="grid"></div>
+  <div class="sr" aria-live="polite" id="live"></div>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="defs"></defs></svg>
+</main>
+<script>
+/* ── Data ───────────────────────────────────────────────────── */
+const TOPICS = ['Arrays', 'Strings', 'Hashing', 'Trees', 'Sorting', 'Recursion', 'Graphs', 'Dyn. prog'];
+const SETS = [
+  {name: 'September', next: 'October', values: [46, 41, 37, 33, 28, 22, 17, 9]},
+  {name: 'October', next: 'September', values: [35, 18, 26, 39, 12, 24, 44, 31]},
+];
+let set = 0;
+
+/* ── Geometry ───────────────────────────────────────────────── */
+const PX0 = 104, PLOT = 400, MAX = 60, LANE = 32, TOP = 16, N = TOPICS.length;
+const WIDTH = PX0 + PLOT + 44, HEIGHT = TOP + N * LANE + 22;
+const xOf = (v) => PX0 + (v / MAX) * PLOT;
+const laneY = (rank) => TOP + rank * LANE;
+const snap = (v, s) => Math.round(v / s) * s;
+const clamp = (v) => Math.min(1, Math.max(0, v));
+
+/* ── Motion (src/engine/motion.ts) ──────────────────────────── */
+function bezier(x1, y1, x2, y2) {
+  const A = (a, b) => 1 - 3 * b + 3 * a, B = (a, b) => 3 * b - 6 * a, Cc = (a) => 3 * a;
+  const at = (t, a, b) => ((A(a, b) * t + B(a, b)) * t + Cc(a)) * t;
+  return (x) => {
+    if (x <= 0) return 0; if (x >= 1) return 1;
+    let lo = 0, hi = 1, t = x;
+    for (let i = 0; i < 24; i++) { t = (lo + hi) / 2; if (at(t, x1, x2) < x) lo = t; else hi = t; }
+    return at(t, y1, y2);
+  };
+}
+const EASE = {smooth: bezier(0.22, 1, 0.36, 1), bounce: bezier(0.34, 1.36, 0.64, 1)};
+const MOTION = {grow: 400, shrink: 250, travel: 400, hoverIn: 200, hoverOut: 350, stagger: 40, staggerTotal: 280};
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const tw = (v) => ({from: v, to: v, t0: 0, delay: 0, dur: 1, ease: EASE.smooth});
+function val(w, now) {
+  const p = (now - w.t0 - w.delay) / w.dur;
+  if (p <= 0) return w.from;
+  if (p >= 1) return w.to;
+  return w.from + (w.to - w.from) * w.ease(p);
+}
+const done = (w, now) => now >= w.t0 + w.delay + w.dur;
+/** Retarget from wherever the value is now; a moving tween keeps going with no new wait. */
+function retarget(w, to, dur, ease, delay, now) {
+  if (w.to === to) return;
+  const moving = !done(w, now);
+  w.from = reduced ? to : val(w, now);
+  w.to = to; w.t0 = now; w.delay = moving ? 0 : delay; w.dur = reduced ? 1 : dur; w.ease = ease;
+}
+
+/* ── Shared rows: value and lane travel ─────────────────────── */
+const rankOf = (values) => { const order = values.map((v, i) => i).sort((a, b) => values[b] - values[a]); const r = []; order.forEach((i, k) => (r[i] = k)); return r; };
+const rows = TOPICS.map((name, i) => {
+  const ranks = rankOf(SETS[0].values);
+  return {name, value: SETS[0].values[i], rank: ranks[i], v: tw(SETS[0].values[i]), y: tw(laneY(ranks[i]))};
+});
+const byRank = () => rows.map((r, i) => i).sort((a, b) => rows[a].rank - rows[b].rank);
+
+function rerank() {
+  set = 1 - set;
+  const now = performance.now();
+  const values = SETS[set].values, ranks = rankOf(values);
+  const step = Math.min(MOTION.stagger, MOTION.staggerTotal / (N - 1));
+  rows.forEach((r, i) => {
+    const delay = ranks[i] * step;
+    const grows = values[i] > val(r.v, now);
+    retarget(r.v, values[i], grows ? MOTION.grow : MOTION.shrink, EASE.smooth, delay, now);
+    retarget(r.y, laneY(ranks[i]), MOTION.travel, EASE.smooth, delay, now);
+    r.value = values[i]; r.rank = ranks[i];
+  });
+  document.getElementById('rerank').textContent = `Rank by ${SETS[set].next}`;
+  document.getElementById('period').textContent = `${SETS[set].name} · lessons completed`;
+  announce(`Ranked by ${SETS[set].name}. First: ${rows[byRank()[0]].name}, ${rows[byRank()[0]].value} lessons.`);
+  kick();
+}
+
+/* ── Colour helpers ─────────────────────────────────────────── */
+const PAL = {t: ['#07121f', '#123257', '#2a6c9e', '#79c2d6', '#e3f5ef'], e: ['#170d12', '#45192a', '#9c3a3c', '#ec8a4f', '#fde3b4']};
+const C = (p, n) => `var(--${p}${n})`;
+const mix = (a, b, pct) => `color-mix(in oklab, ${a}, ${b} ${Math.round(pct)}%)`;
+
+/* ── Dither scale (src/dither.tsx), generated as SVG patterns ── */
+const BAYER = Array.from({length: 64}, (_, i) => {
+  const x = i & 7, y = i >> 3; let v = 0;
+  for (let b = 0; b < 3; b++) v |= ((((x ^ y) >> b) & 1) << (5 - 2 * b)) | (((y >> b) & 1) << (4 - 2 * b));
+  return v;
+});
+const PITCH = 2, BANDS = 16, LEVELS = 64, STEP = LEVELS / BANDS;
+function runs(level) {
+  let d = '';
+  for (let y = 0; y < 8; y++) { let s = -1; for (let x = 0; x <= 8; x++) { const on = x < 8 && BAYER[y * 8 + x] < level; if (on && s < 0) s = x; if (!on && s >= 0) { d += `M${s} ${y}h${x - s}v1h${s - x}z`; s = -1; } } }
+  return d;
+}
+function ditherDefs(p) {
+  const pal = PAL[p]; let s = '';
+  for (let lo = 0; lo < 4; lo++) for (let b = 1; b < BANDS; b++) {
+    s += `<pattern id="d${p}-${lo}-${b * STEP}" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="scale(${PITCH})"><rect width="8" height="8" fill="${pal[lo]}"/><path fill="${pal[lo + 1]}" d="${runs(b * STEP)}"/></pattern>`;
+  }
+  s += `<pattern id="fine${p}" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="scale(${PITCH})"><path d="M0 0h1v1H0ZM2 2h1v1H2Z" fill="${pal[1]}" opacity=".3"/></pattern>`;
+  return s;
+}
+function ditherFill(p, value) {
+  const v = clamp(value) * 4, lo = Math.min(3, Math.floor(v)), level = Math.round((v - lo) * BANDS) * STEP;
+  if (level === 0) return PAL[p][lo];
+  if (level === LEVELS) return PAL[p][lo + 1];
+  return `url(#d${p}-${lo}-${level})`;
+}
+/* Gooey gradients: light from above, across the bar's thickness. */
+function gooDefs(p) {
+  const g = (id, a, b, c, mid) => `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="${mid}" stop-color="${b}"/><stop offset="1" stop-color="${c}"/></linearGradient>`;
+  const P = PAL[p];
+  const glint = `<linearGradient id="gl${p}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${P[4]}"/><stop offset="1" stop-color="${P[4]}" stop-opacity="0"/></linearGradient>`;
+  return glint + g(`g${p}`, P[3], P[2], P[1], 0.3) + g(`g${p}lift`, P[3], P[2], P[1], 0.44) + g(`g${p}dim`, mix(P[2], P[3], 25), P[1], P[0], 0.4);
+}
+document.getElementById('defs').innerHTML = ditherDefs('t') + ditherDefs('e') + gooDefs('t') + gooDefs('e');
+
+/* ── Chrome: quiet vertical gridlines, ticks, fixed rank places ── */
+function chrome() {
+  let s = '';
+  for (const t of [0, 20, 40, 60]) {
+    s += `<rect x="${xOf(t)}" y="${TOP - 4}" width="1" height="${N * LANE + 4}" fill="var(${t ? '--grid' : '--rule'})"/>`;
+    s += `<text x="${xOf(t)}" y="${TOP + N * LANE + 14}" text-anchor="middle">${t}</text>`;
+  }
+  for (let k = 0; k < N; k++) s += `<text class="rank" x="0" y="${laneY(k) + LANE / 2 + 3.5}">${String(k + 1).padStart(2, '0')}</text>`;
+  return s;
+}
+
+/* ─────────────────────────────────────────────────────────────
+ * MATERIALS. Each draws one row in absolute coordinates from:
+ *   y      the row's lane top (travelling)
+ *   v      the row's value (travelling)
+ *   look   {act 0..1, dim 0..1, sel boolean} and per-figure memory
+ * and returns {svg, text x, text y}.
+ * ───────────────────────────────────────────────────────────── */
+
+/* DITHER — the prism on its side; the field is lit from above across the
+   bar's thickness and identical for every row. */
+const DITHER = {
+  depth: 3,            // px oblique extrusion: a narrow, quiet top face (lead review: the 6px rail dominated)
+  faceStep: 0.1,       // the top face sits one step above the body's top tone, never near-white
+  barH: 18,            // px face thickness: 9 cells
+  topTone: 0.64,       // field tone under the top face
+  footTone: 0.36,      // field tone at the foot
+  freshFrom: 0.25, fillTicks: 4,
+  lift: 0.22, decay: [1, 0.6, 0.3, 0.1, 0], dim: -0.18,
+};
+const TICK = 1000 / 15;
+function ditherRow(i, y0, v, look, mem, tick) {
+  const p = look.sel ? 'e' : 't', P = PAL[p];
+  const d = DITHER.depth, h = DITHER.barH;
+  const y = snap(y0, PITCH) + 4 + d, x0 = PX0, xe = snap(xOf(v), PITCH);
+  // Personality: cells a growing bar reveals arrive sparse, then fill in.
+  const m = mem[i] || (mem[i] = {spans: [], end: xe});
+  if (xe > m.end + 0.1) {
+    const last = m.spans[m.spans.length - 1];
+    if (!reduced && last && last.tick === tick) last.b = xe; else if (!reduced) m.spans.push({a: m.end, b: xe, tick});
+    m.end = xe;
+  } else if (xe < m.end) { m.end = xe; m.spans = m.spans.filter((s) => s.a < xe).map((s) => ({...s, b: Math.min(s.b, xe)})); }
+  m.spans = m.spans.filter((s) => tick - s.tick < DITHER.fillTicks);
+  const settled = m.spans.length ? m.spans[0].a : xe;
+  const lift = Math.round(look.lift * 20) / 20;
+  let s = '';
+  if (xe - x0 >= 1) {
+    const cells = h / PITCH;
+    for (let k = 0; k < cells; k++) {
+      const tone = DITHER.topTone - (DITHER.topTone - DITHER.footTone) * (k / (cells - 1));
+      const ry = y + k * PITCH;
+      if (settled > x0) s += `<rect x="${x0}" y="${ry}" width="${settled - x0}" height="${PITCH}" fill="${ditherFill(p, tone + lift)}"/>`;
+      for (const sp of m.spans) {
+        const amt = DITHER.freshFrom + (1 - DITHER.freshFrom) * Math.min(1, (tick - sp.tick) / DITHER.fillTicks);
+        s += `<rect x="${sp.a}" y="${ry}" width="${sp.b - sp.a}" height="${PITCH}" fill="${ditherFill(p, tone * amt + lift)}"/>`;
+      }
+    }
+    // Shadow side: the value end, facing away from the light.
+    s += `<path d="M${xe} ${y}l${d} ${-d}v${h}l${-d} ${d}Z" fill="${P[1]}"/>`;
+    // Lit cap: the top face, toward the light.
+    const cap = `M${x0} ${y}l${d} ${-d}H${xe + d}l${-d} ${d}Z`;
+    s += `<path d="${cap}" fill="${ditherFill(p, DITHER.topTone + DITHER.faceStep + lift)}"/>`;
+  }
+  return {svg: s, tx: xe + d + 8, ty: y + h / 2 + 3.5};
+}
+
+/* PIXEL — the approved sprite on its side, light kept top-left. */
+const PX = 8, PROWS = 3, PCOLS = PLOT / PX;
+function pixelColours(p, look) {
+  const dim = (c) => (look.dim > 0.01 ? mix(c, C(p, 1), 45 * look.dim) : c);
+  return {
+    row: [mix(C(p, 2), C(p, 3), 30), C(p, 2), mix(C(p, 2), C(p, 1), 45)].map(dim),
+    // The alternate pixel in the top and bottom rows: one tone step, so the 8px grid reads along the length.
+    alt: [mix(C(p, 2), C(p, 3), 14), null, mix(C(p, 2), C(p, 1), 62)].map((c) => c && dim(c)),
+    cap: dim(mix(C(p, 2), C(p, 3), 60)),   // the lit cap: the value end, as the upright sprite's top row
+    foot: dim(mix(C(p, 2), C(p, 1), 55)),  // the foot: contact with the axis, as the upright sprite's base row
+  };
+}
+function pixelRow(i, y0, v, look, mem) {
+  const p = look.sel ? 'e' : 't';
+  const y = snap(y0, PX) + 4, x0 = PX0;
+  const exact = (v / MAX) * PCOLS, whole = Math.floor(exact), part = exact - whole;
+  const hasPart = part > 0.05;
+  const cols = whole + (hasPart ? 1 : 0);
+  const col = pixelColours(p, look);
+  const bodyCols = hasPart ? whole : whole - 1; // the end column is drawn separately
+  const endW = hasPart ? Math.max(2, Math.round((PX * part) / 2) * 2) : PX;
+  const endX = x0 + bodyCols * PX;
+  let s = '';
+  const cells = [];
+  if (cols > 0) {
+    for (let r = 0; r < PROWS; r++) {
+      const ry = y + r * PX;
+      if (bodyCols > 0) s += `<rect x="${x0}" y="${ry}" width="${PX}" height="${PX}" fill="${col.foot}"/>`;
+      if (bodyCols > 1) s += `<rect x="${x0 + PX}" y="${ry}" width="${(bodyCols - 1) * PX}" height="${PX}" fill="${col.row[r]}"/>`;
+      // Every other pixel of the lit top row and the shaded bottom row steps one tone (offset by a pixel between them).
+      if (col.alt[r]) for (let c = 1 + (r === 0 ? 1 : 0); c < bodyCols; c += 2) s += `<rect x="${x0 + c * PX}" y="${ry}" width="${PX}" height="${PX}" fill="${col.alt[r]}"/>`;
+      // The cap: lit, its two outer corner pixels at half strength (the upright sprite's corners).
+      s += `<rect x="${endX}" y="${ry}" width="${endW}" height="${PX}" fill="${col.cap}" ${r !== 1 ? 'opacity=".5"' : ''}/>`;
+      for (let c = 0; c < cols; c++) cells.push({x: x0 + c * PX, y: ry, w: c === cols - 1 ? endW : PX});
+    }
+  }
+  mem[i] = cells;
+  return {svg: s, tx: endX + endW + 8, ty: y + (PROWS * PX) / 2 + 3.5};
+}
+
+/* SOLID — flat body, one-cell highlight cap at the value end. */
+function solidRow(i, y0, v, look) {
+  const p = look.sel ? 'e' : 't';
+  const y = y0 + 6, h = 20, x0 = PX0, xe = xOf(v);
+  let body = mix(C(p, 2), C(p, 3), 100 * clamp(look.act));
+  if (look.dim > 0.01) body = mix(body, C(p, 1), 100 * look.dim);
+  const w = xe - x0;
+  const s = w > 0.5 ? `<rect x="${x0}" y="${y}" width="${w}" height="${h}" fill="${body}"/><rect x="${xe - Math.min(PITCH, w)}" y="${y}" width="${Math.min(PITCH, w)}" height="${h}" fill="${C(p, 4)}"/>` : '';
+  return {svg: s, tx: xe + 8, ty: y + h / 2 + 3.5};
+}
+
+/* GOOEY — a level gauge on its side. */
+const GOOEY = {barH: 20, radius: 3, meniscus: 1.2, slosh: {max: 3, speed: 400, calm: 0.06, wave: 1.25, rate: 14}, glint: 0.45, wall: 0.22};
+function gooeyRow(i, y0, v, look, mem, now, dt) {
+  const p = look.sel ? 'e' : 't', P = PAL[p];
+  const y = y0 + 6, h = GOOEY.barH, x0 = PX0, xe = xOf(v);
+  const m = mem[i] || (mem[i] = {last: xe, amp: 0, phase: 0});
+  if (!reduced && dt > 0) {
+    const speed = Math.abs(xe - m.last) / dt;
+    const target = Math.min(1, speed / GOOEY.slosh.speed) * GOOEY.slosh.max;
+    m.amp += (target - m.amp) * (1 - Math.exp(-dt / GOOEY.slosh.calm));
+    m.phase += GOOEY.slosh.rate * dt;
+    if (m.amp < 0.05) m.amp = 0;
+  }
+  m.last = xe;
+  // The vessel: the whole track, quiet.
+  let s = `<rect x="${x0}" y="${y}" width="${PLOT}" height="${h}" rx="${GOOEY.radius}" fill="var(--grid)"/>`;
+  const len = xe - x0;
+  if (len > 0.5) {
+    const r = Math.min(GOOEY.radius, len / 2, h / 2);
+    // The leading edge: walls meet the value, the middle dips back toward the axis.
+    const pts = [];
+    for (let k = 0; k <= 10; k++) {
+      const u = k / 10;
+      const dip = GOOEY.meniscus * Math.sin(Math.PI * u);
+      const wave = m.amp * Math.sin(Math.PI * u) * Math.sin(2 * Math.PI * GOOEY.slosh.wave * u - m.phase);
+      pts.push([Math.max(x0 + r, xe - dip - wave), y + h * u]);
+    }
+    const d = `M${x0} ${y + r}A${r} ${r} 0 0 1 ${x0 + r} ${y}` + pts.map(([px, py]) => `L${px.toFixed(2)} ${py.toFixed(2)}`).join('') + `L${x0 + r} ${y + h}A${r} ${r} 0 0 1 ${x0} ${y + h - r}Z`;
+    s += `<path d="${d}" fill="url(#g${p})"/>`;
+    if (look.act > 0.01) s += `<path d="${d}" fill="url(#g${p}lift)" opacity="${clamp(look.act).toFixed(3)}"/><path d="${d}" fill="${P[3]}" opacity="${(0.12 * clamp(look.act)).toFixed(3)}"/>`;
+    if (look.dim > 0.01) s += `<path d="${d}" fill="url(#g${p}dim)" opacity="${clamp(look.dim).toFixed(3)}"/>`;
+    // Top inner wall: the wall that faces the light.
+    if (len > 8) s += `<rect x="${x0 + r + 1}" y="${y + 1.5}" width="${Math.max(0, len - r - GOOEY.meniscus - 3)}" height="1" fill="${P[4]}" opacity="${GOOEY.wall}"/>`;
+    // The meniscus catches the light only on its upper half (light from above), fading out downward: a glint, never a lid line.
+    const glint = pts.slice(0, 6).map(([px, py], k) => `${k ? 'L' : 'M'}${(px - 0.75).toFixed(2)} ${py.toFixed(2)}`).join('');
+    s += `<path d="${glint}" fill="none" stroke="url(#gl${p})" stroke-width="1" stroke-linecap="round" opacity="${Math.min(1, GOOEY.glint * (0.8 + 0.35 * look.act)).toFixed(3)}"/>`;
+  }
+  return {svg: s, tx: xe + 8, ty: y + h / 2 + 3.5, busy: m.amp > 0};
+}
+
+/* ─────────────────────────────────────────────────────────────
+ * POINTER LIGHT (pixel only) — exact constants from pixel.html.
+ * ───────────────────────────────────────────────────────────── */
+const LIGHT = {radius: 26, near: 0.5, speed: 140, ring: 12, wave: 0.22, life: 900, every: 160, steps: 8, ceiling: 0.5};
+
+/* ── Figures ────────────────────────────────────────────────── */
+const MATERIALS = [
+  ['dither', 'Dither', 'prism on its side: a narrow top face a step above the body, value end in shadow; each row sees the same field, lit from above', ditherRow],
+  ['pixel', 'Pixel', 'the sprite on its side: lit top row and shaded bottom row stepping a tone every other pixel, dark foot, lit cap; the pointer is a light', pixelRow],
+  ['solid', 'Solid', 'flat body, one-cell highlight at the value end', solidRow],
+  ['gooey', 'Gooey', 'a level gauge on its side: liquid from the axis, a meniscus at the leading edge', gooeyRow],
+];
+const figures = [];
+const grid = document.getElementById('grid');
+
+MATERIALS.forEach(([key, name, note, draw]) => {
+  const fig = document.createElement('figure');
+  fig.innerHTML = `<figcaption><b>${name}</b><span>${note}</span></figcaption>
+    <svg class="chart" viewBox="0 0 ${WIDTH} ${HEIGHT}" width="${WIDTH}" height="${HEIGHT}" tabindex="0" role="img"
+      aria-label="${name} ranked bars: lessons completed per topic. Arrow keys move between ranks; Enter pins a topic."
+      ${key === 'pixel' || key === 'dither' ? 'shape-rendering="crispEdges"' : ''}>
+      ${chrome()}<g class="rows"></g><g class="light"></g></svg>`;
+  grid.appendChild(fig);
+  const svg = fig.querySelector('svg');
+  const F = {
+    key, draw, svg, layer: svg.querySelector('.rows'), lightLayer: svg.querySelector('.light'),
+    active: null, sel: null,
+    act: rows.map(() => tw(0)), dim: rows.map(() => tw(0)),
+    glow: rows.map(() => undefined), // dither: tick released at; -1 while active
+    mem: [], pointer: null, waves: [], lastCell: '', lastWave: 0, lastNow: 0,
+  };
+  figures.push(F);
+
+  const toLocal = (e) => { const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; return pt.matrixTransform(svg.getScreenCTM().inverse()); };
+  const rowAt = (pt, now) => {
+    if (pt.y < TOP - 4 || pt.y > TOP + N * LANE) return null;
+    let best = null, bd = Infinity;
+    rows.forEach((r, i) => { const d = Math.abs(val(r.y, now) + LANE / 2 - pt.y); if (d < bd) { bd = d; best = i; } });
+    return best;
+  };
+  svg.addEventListener('pointermove', (e) => {
+    const now = performance.now(), pt = toLocal(e);
+    setActive(F, rowAt(pt, now), now);
+    if (key === 'pixel') {
+      F.pointer = pt;
+      const cellKey = `${Math.floor(pt.x / PX)},${Math.floor(pt.y / PX)}`;
+      if (!reduced && cellKey !== F.lastCell && now - F.lastWave > LIGHT.every) { F.waves.push({x: pt.x, y: pt.y, t: now}); F.lastWave = now; }
+      F.lastCell = cellKey;
+    }
+    kick();
+  });
+  svg.addEventListener('pointerleave', () => { F.pointer = null; if (document.activeElement !== svg) setActive(F, null, performance.now()); kick(); });
+  svg.addEventListener('click', (e) => { const i = rowAt(toLocal(e), performance.now()); if (i !== null) toggleSel(F, i); });
+  svg.addEventListener('blur', () => { setActive(F, null, performance.now()); kick(); });
+  svg.addEventListener('keydown', (e) => {
+    const order = byRank(), now = performance.now();
+    const at = F.active === null ? -1 : order.indexOf(F.active);
+    let next = null;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = Math.min(N - 1, at + 1);
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = Math.max(0, at < 0 ? 0 : at - 1);
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = N - 1;
+    else if ((e.key === 'Enter' || e.key === ' ') && F.active !== null) { e.preventDefault(); toggleSel(F, F.active); return; }
+    else if (e.key === 'Escape') { setActive(F, null, now); kick(); return; }
+    else return;
+    e.preventDefault();
+    setActive(F, order[next], now);
+    const r = rows[order[next]];
+    announce(`Rank ${r.rank + 1}: ${r.name}, ${r.value} lessons${F.sel === order[next] ? ', pinned' : ''}.`);
+    kick();
+  });
+});
+
+function setActive(F, i, now) {
+  if (F.active === i) return;
+  const tick = Math.floor(now / TICK);
+  if (F.active !== null) F.glow[F.active] = reduced ? undefined : tick;
+  if (i !== null) F.glow[i] = -1;
+  F.active = i;
+  rows.forEach((_, k) => {
+    const on = k === i, dimmed = i !== null && !on;
+    retarget(F.act[k], on ? 1 : 0, on ? MOTION.hoverIn : MOTION.hoverOut, on ? EASE.smooth : EASE.bounce, 0, now);
+    retarget(F.dim[k], dimmed ? 1 : 0, dimmed ? MOTION.hoverIn : MOTION.hoverOut, EASE.smooth, 0, now);
+  });
+}
+function toggleSel(F, i) {
+  F.sel = F.sel === i ? null : i;
+  const r = rows[i];
+  announce(F.sel === i ? `Pinned ${r.name}, rank ${r.rank + 1}.` : `Unpinned ${r.name}.`);
+  kick();
+}
+const live = document.getElementById('live');
+function announce(msg) { live.textContent = msg; }
+
+/* ── Render loop: draws only while something moves ──────────── */
+let raf = 0;
+const kick = () => { if (!raf) raf = requestAnimationFrame(frame); };
+
+function renderFigure(F, now) {
+  const dt = F.lastNow ? Math.min(0.05, (now - F.lastNow) / 1000) : 0;
+  F.lastNow = now;
+  const tick = Math.floor(now / TICK);
+  let busy = false;
+  // Draw order: fallers, then risers, then the pinned row, then the active one.
+  const order = rows.map((r, i) => i).sort((a, b) => {
+    const w = (i) => (i === F.active ? 3 : 0) + (i === F.sel ? 2 : 0) + (rows[i].y.to < val(rows[i].y, now) ? 1 : 0);
+    return w(a) - w(b);
+  });
+  let s = '';
+  for (const i of order) {
+    const r = rows[i];
+    const y = val(r.y, now), v = val(r.v, now);
+    if (!done(r.y, now) || !done(r.v, now)) busy = true;
+    const act = val(F.act[i], now), dim = val(F.dim[i], now);
+    if (!done(F.act[i], now) || !done(F.dim[i], now)) busy = true;
+    let lift = 0;
+    if (F.key === 'dither') {
+      // Dither personality: lift at once, fall back through the decay in ticks.
+      const g = F.glow[i];
+      let glow = g === undefined ? 0 : g < 0 ? 1 : DITHER.decay[Math.min(DITHER.decay.length - 1, tick - g)];
+      if (g >= 0 && glow === 0) F.glow[i] = undefined; else if (g >= 0) busy = true;
+      lift = F.active !== null && F.active !== i && g === undefined ? DITHER.dim : glow * DITHER.lift;
+    }
+    const look = {act, dim, sel: F.sel === i, lift};
+    const out = F.draw(i, y, v, look, F.mem, F.key === 'gooey' ? now : tick, dt);
+    if (F.key === 'dither' && F.mem[i] && F.mem[i].spans.length) busy = true;
+    if (out.busy) busy = true;
+    // A row passing under another hides its text while they overlap, so names never print over each other.
+    let cover = 1;
+    for (const j of order.slice(order.indexOf(i) + 1)) cover = Math.min(cover, clamp((Math.abs(val(rows[j].y, now) - y) - LANE * 0.3) / (LANE * 0.4)));
+    const labelFill = F.sel === i ? 'var(--e3)' : F.active === i ? 'var(--ink)' : '';
+    const ts = `${labelFill ? `fill:${labelFill};` : ''}${cover < 1 ? `opacity:${cover.toFixed(2)}` : ''}`;
+    s += `<g>${out.svg}<text x="${PX0 - 12}" y="${out.ty}" text-anchor="end" style="${ts}">${r.name}</text>`;
+    s += `<text x="${out.tx}" y="${out.ty}" style="${ts}">${r.value}</text></g>`;
+  }
+  F.layer.innerHTML = s;
+  if (F.key === 'pixel') busy = pixelLight(F, now) || busy;
+  return busy;
+}
+
+/* The pointer is a light; keyboard focus puts it at the focused bar's end. */
+function pixelLight(F, now) {
+  for (let k = F.waves.length - 1; k >= 0; k--) if (now - F.waves[k].t > LIGHT.life) F.waves.splice(k, 1);
+  let src = F.pointer;
+  if (!src && F.active !== null && document.activeElement === F.svg) {
+    const cells = F.mem[F.active] || [];
+    const last = cells[cells.length - 1]; // the bottom row's cap pixel; the light sits on the middle row
+    if (last) src = {x: last.x + last.w / 2, y: last.y - PX / 2};
+  }
+  let s = '';
+  F.mem.forEach((cells) => (cells || []).forEach((c) => {
+    const cx = c.x + c.w / 2, cy = c.y + PX / 2;
+    let v = 0;
+    if (src) { const d = Math.hypot(cx - src.x, cy - src.y); if (d < LIGHT.radius) v = LIGHT.near * (0.5 + 0.5 * Math.cos((Math.PI * d) / LIGHT.radius)); }
+    for (const w of F.waves) {
+      const age = (now - w.t) / 1000, off = Math.abs(Math.hypot(cx - w.x, cy - w.y) - LIGHT.speed * age);
+      if (off < LIGHT.ring) v += LIGHT.wave * (0.5 + 0.5 * Math.cos((Math.PI * off) / LIGHT.ring)) * (1 - (age / (LIGHT.life / 1000)) ** 2);
+    }
+    const q = (Math.round(Math.min(1, v) * LIGHT.steps) / LIGHT.steps) * LIGHT.ceiling;
+    if (q > 0) s += `<rect x="${c.x}" y="${c.y}" width="${c.w}" height="${PX}" fill="var(--t4)" opacity="${q}" pointer-events="none"/>`;
+  }));
+  F.lightLayer.innerHTML = s;
+  return F.waves.length > 0;
+}
+
+function frame(now) {
+  raf = 0;
+  let busy = false;
+  for (const F of figures) busy = renderFigure(F, now) || busy;
+  if (busy) kick();
+  else figures.forEach((F) => (F.lastNow = 0));
+}
+
+document.getElementById('rerank').addEventListener('click', rerank);
+// First frame is the rest frame.
+figures.forEach((F) => renderFigure(F, performance.now()));
+</script>
+</body>
+</html>

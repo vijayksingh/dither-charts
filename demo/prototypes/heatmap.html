@@ -1,0 +1,541 @@
+<!doctype html>
+<!--
+  CALENDAR HEATMAP · prototype, four materials (brief: docs/briefs/CHART-PROTOTYPES.md)
+
+  Data: lessons completed per day, Mon 22 Jun → Thu 5 Nov 2026 (20 weeks, 137 days).
+  Columns are weeks, rows are weekdays (Mon at top). Days after today are not drawn.
+  The encoding saturates at 8 lessons ("8+").
+
+  SEMANTICS
+  mark       one day = one tile on a shared grid (24px tile, 8px gutter, 32px pitch).
+             A day with no lessons is an absence, not a dark value: each material
+             shows it as an empty place (a well, a socket pixel, an empty vessel).
+  value      the tile's tone (dither, pixel, solid) or its liquid level (gooey).
+  selection  click or keyboard; the selected day takes the SIGNAL palette (ember)
+             at the same value, so selection changes hue, never the reading.
+  keyboard   one tab stop per chart. ← → by day (moves down a column, wraps to the
+             next week), ↑ ↓ by week (one column), Home/End first/last day.
+             Note: ← → are chronological, so they move vertically on screen; the
+             task asked for this mapping. A visually hidden live region announces.
+
+  DITHER  value = dither DENSITY: one tone per tile, Bayer 8×8 at a 2px pitch,
+          only ever mixing two neighbouring tide stops (shadow → body → light →
+          highlight). Light from the top-left gives FORM without touching the
+          face: each tile is a small extruded block, as the approved bars are,
+          with a lit cap (the same tile's tone lifted +0.3, so the cap is relative
+          to the value and never a fixed bright band) and a shadow side in the
+          deep stop. The face itself stays flat: a gradient or a shared light field
+          across the calendar would make Mondays read "more" than Sundays
+          (rejected #9: shading must never imply a second series).
+          Hover: the library's afterglow — the tile lifts at once and decays over
+          4 ticks at 15fps when the pointer leaves, so a sweep leaves a short trail.
+  PIXEL   each day a 3×3 sprite of visible 8px pixels in the approved sprite
+          shading (lit top with softened corners, lighter left, darker right,
+          darker foot). Four discrete levels, because pixels are discrete. An empty
+          day is a single dim socket pixel. The pointer is the light from
+          pixel.html with the same LIGHT constants; the ripples cross the whole
+          calendar, which is the most natural home for them so far (a grid of
+          many small things). One change: light is MULTIPLIED by each surface's
+          albedo (dark/low tiles reflect less), so a passing ripple never makes
+          a 1-lesson day look like a 4-lesson day. Keyboard moves the light too.
+  SOLID   the calm reference: flat tiles, 5 steps (empty + 4), 3px radius;
+          hover is a 1px ring, no motion.
+  GOOEY   each tile is a tiny vessel; the liquid level is the value (vessel =
+          8 lessons). Lit from above (light → body → shadow), flat surface with a
+          gentle meniscus that meets the walls at the value, a thin glint. Hover
+          lifts the liquid toward the light (in 200ms, out 350ms). Selection is
+          communicating vessels: the old tile drains its ember, a blob runs
+          through the gutters (the "pipe"; it passes beneath vessels), the new
+          tile fills from below. The goo merge happens only in that travel.
+
+  CRITIQUE (looked at reading size and at 2-3x zoom in the in-app browser; two rounds)
+  - Dither, round 1 kept: the d=2 oblique cap and side read as a small block at
+    reading size and the face stays one flat dither tone. The shadow side in the
+    deep stop is barely visible on the ground; that keeps it quiet, as intended.
+    Low days (1-2) are dark blocks whose cap is their only light; still a block.
+  - Pixel, round 1 failed: the approved bar sprite (half-transparent corners, a
+    whole dark foot row) on a 3x3 tile made every day three horizontal bands
+    and the corners muddy grey over the ground. Round 2: gentler steps (the
+    shading is a bevel around one tone) and crisp in-between corner tones.
+  - Pixel, rejected myself: 2x2 sprites at 8px (all edge, no face, a
+    checkerboard) and sub-8px sprites (rejected #8). 3x3 at 8px makes the tile
+    24px, so all four materials use 24px for a fair comparison; the chart is
+    664px wide and the materials stack one per row.
+  - Pixel light: with albedo the near glow is subtle (max ~.33 on a mid tile);
+    the waves read as light on surfaces, not as value changes.
+  - Gooey, round 1 failed: one gradient per liquid (bounding box) made every
+    liquid the same colour, so the calendar lost its heat at a glance, and the
+    meniscus + glint on 1-2 lesson days drew little smiles. Round 2: one fixed
+    light field per row (userSpaceOnUse, lit from above): a full vessel shows
+    the bright top of the field, a low one only the deep bottom, so level and
+    brightness agree (it is the dither bars' window idea, not a second
+    encoding). The meniscus scales with depth and shallow liquids get no
+    glint. Verdict: tasteful at 24px, and the dense October weeks now read at a
+    glance; at GitHub's 10-12px it would not hold (meniscus and glint vanish).
+  - Rejected myself: a global top-left light field across the calendar for
+    dither (implies a series by weekday, #9); per-tile gradients in dither
+    (blur the value); hue + level double encoding in gooey (busy); glint and
+    bevel on pixel sprites (#11).
+
+  ROUND 3 (lead review, not the owner: dither busy and glaring, pixel muddy and noisy)
+  - Dither: one form cue only, the lit cap (tone +0.16, a 2px row); the shadow
+    side is gone. Ceiling lowered .95 -> .74, so 8+ sits between the light and
+    highlight stops instead of glaring near-white.
+  - Pixel: the sprite is one body tone plus ONE lit pixel at the top-left
+    (from level 2 up); level 1 is a single flat tone, lifted off the ground
+    (t1/t2 mix) so low days are crisp, not mush. Sockets unchanged. A lit top
+    row was tried first and read as a band, hiding the 8px scale; one pixel
+    shows the scale on every tile. Albedo raised (.45-1): the near glow peaks
+    at .2 on a mid tile vs .25 on the bars page.
+  This supersedes the dither-form and pixel-shading notes above.
+
+  UNCERTAIN
+  - Whether ← → should move by day vertically (as asked) or by column.
+  - Dither cap at 7-8+ is nearly the face colour; the form flattens at the
+    brightest tiles, and the selected (ember) top values read as plain peach.
+  - Whether the pixel light should touch empty sockets at all, and whether
+    albedo makes it too faint compared with the bars page.
+  - Gooey melt between non-adjacent days (Sun to next Mon) crosses beneath
+    other vessels; only the gutters show it. Looked at in code and timing, not
+    yet watched frame by frame.
+  Nothing here is owner-approved.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Calendar heatmap · four materials</title>
+<style>
+  :root {
+    --ground: #121110;
+    --ink: #ece6da;
+    --label: color-mix(in oklab, var(--ink) 62%, transparent);
+    --rule: color-mix(in oklab, var(--ink) 18%, transparent);
+    --grid: color-mix(in oklab, var(--ink) 7%, transparent);
+    --well: color-mix(in oklab, var(--ink) 5%, var(--ground));
+    --t0: #07121f; --t1: #123257; --t2: #2a6c9e; --t3: #79c2d6; --t4: #e3f5ef;
+    --e0: #170d12; --e1: #45192a; --e2: #9c3a3c; --e3: #ec8a4f; --e4: #fde3b4;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--ground); color: var(--ink); font: 14px/1.5 ui-sans-serif, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  main { max-width: 1160px; margin: 0 auto; padding: 48px 16px 96px; }
+  h1 { font-size: 15px; font-weight: 600; margin: 0 0 4px; }
+  .lede { color: var(--label); margin: 0 0 40px; max-width: 70ch; }
+  .grid { display: grid; grid-template-columns: 1fr; gap: 56px; }
+  figure { margin: 0; max-width: 100%; overflow-x: auto; }
+  figcaption { display: flex; gap: 10px; align-items: baseline; margin-bottom: 14px; }
+  figcaption b { font: 500 12px ui-monospace, 'SF Mono', Menlo, monospace; letter-spacing: .02em; }
+  figcaption span { color: var(--label); font-size: 12px; }
+  svg { display: block; overflow: visible; }
+  svg:focus { outline: none; }
+  svg:focus-visible { outline: 1px solid var(--rule); outline-offset: 8px; border-radius: 2px; }
+  text { font: 10px ui-monospace, 'SF Mono', Menlo, monospace; fill: var(--label); font-variant-numeric: tabular-nums; }
+  text.on { fill: var(--ink); }
+  .plot { cursor: crosshair; }
+  .light rect, .blob { pointer-events: none; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Calendar heatmap · four materials</h1>
+  <p class="lede">Lessons completed per day over 20 weeks, in dither, pixel, solid and gooey. Hover a day, or tab into a chart and use the arrow keys: ← → by day, ↑ ↓ by week.</p>
+  <div class="grid" id="grid"></div>
+  <div class="sr" aria-live="polite" id="live"></div>
+</main>
+<script>
+  /* ── Data ─────────────────────────────────────────────── */
+  const START = new Date(2026, 5, 22); // Monday
+  const WEEKS = 20, DAYS = 19 * 7 + 4; // through Thu 5 Nov 2026
+  const MAXV = 8;
+  function rng(seed) { return () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  const rand = rng(1105);
+  const poisson = (l) => { const L = Math.exp(-l); let k = 0, p = 1; do { k++; p *= rand(); } while (p > L); return k - 1; };
+  const WEEKDAY_RATE = [3.4, 3.8, 3.6, 3.2, 2.4, 1.6, 2.0];
+  const VALUES = Array.from({length: DAYS}, (_, d) => {
+    const w = Math.floor(d / 7), wd = d % 7;
+    if (w === 7) return wd === 6 ? 1 : 0;                 // a week away in August
+    const habit = 0.7 + 0.8 * (w / 19);                  // the habit grows
+    if (rand() < (w > 13 ? 0.03 : 0.08)) return 0;          // skipped days, fewer in the October streak
+    return poisson(WEEKDAY_RATE[wd] * habit);
+  });
+  const dateOf = (d) => new Date(START.getFullYear(), START.getMonth(), START.getDate() + d);
+  const fmtLong = new Intl.DateTimeFormat('en-GB', {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'});
+  const fmtShort = new Intl.DateTimeFormat('en-GB', {weekday: 'short', day: 'numeric', month: 'short'});
+  const lessons = (v) => `${v} lesson${v === 1 ? '' : 's'}`;
+  /** Four discrete levels for pixel and solid: 1–2, 3–4, 5–6, 7+. */
+  const levelOf = (v) => (v === 0 ? 0 : Math.min(4, Math.ceil(v / 2)));
+
+  /* ── Geometry ─────────────────────────────────────────── */
+  const CELL = 24, GUT = 8, PITCH = CELL + GUT, AXIS = 32, TOP = 20;
+  const cx = (d) => AXIS + Math.floor(d / 7) * PITCH;
+  const cy = (d) => TOP + (d % 7) * PITCH;
+  const PW = AXIS + WEEKS * PITCH - GUT, PH = TOP + 7 * PITCH - GUT;
+  const HEIGHT = PH + 34;
+  const S = (n, pal = 't') => `var(--${pal}${n})`;
+  const mixc = (a, b, pct) => `color-mix(in oklab, ${a}, ${b} ${pct}%)`;
+
+  function chrome(svg) {
+    let s = '';
+    let last = -1, lastX = -99;
+    for (let w = 0; w < WEEKS; w++) {
+      const m = dateOf(w * 7).getMonth();
+      if (m !== last && AXIS + w * PITCH - lastX > 40) {
+        s += `<text x="${AXIS + w * PITCH}" y="${TOP - 8}">${dateOf(w * 7).toLocaleString('en-GB', {month: 'short'})}</text>`;
+        lastX = AXIS + w * PITCH;
+      }
+      last = m;
+    }
+    ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].forEach((n, r) => {
+      if (r % 2 === 0) s += `<text class="wd" data-r="${r}" x="${AXIS - 8}" y="${TOP + r * PITCH + CELL / 2 + 3}" text-anchor="end">${n}</text>`;
+    });
+    return s;
+  }
+
+  /* ── Dither scale: Bayer 8×8, 16 bands between neighbouring stops ── */
+  const BAYER = Array.from({length: 64}, (_, i) => { const x = i & 7, y = i >> 3; let v = 0; for (let b = 0; b < 3; b++) v |= ((((x ^ y) >> b) & 1) << (5 - 2 * b)) | (((y >> b) & 1) << (4 - 2 * b)); return v; });
+  const BANDS = 16, STEP = 4, DPITCH = 2;
+  function runs(level) { const out = []; for (let y = 0; y < 8; y++) { let st = -1; for (let x = 0; x <= 8; x++) { const on = x < 8 && BAYER[y * 8 + x] < level; if (on && st < 0) st = x; if (!on && st >= 0) { out.push([st, y, x - st]); st = -1; } } } return out; }
+  function ditherScale(id, stops) {
+    const tone = (v) => { const t = Math.min(1, Math.max(0, v)) * (stops.length - 1); const lo = Math.min(stops.length - 2, Math.floor(t)); return {lo, level: Math.round((t - lo) * BANDS) * STEP}; };
+    let defs = '';
+    for (let lo = 0; lo < stops.length - 1; lo++) for (let b = 1; b < BANDS; b++) {
+      const level = b * STEP;
+      defs += `<pattern id="${id}-${lo}-${level}" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="scale(${DPITCH})"><rect width="8" height="8" fill="${stops[lo]}"/><path fill="${stops[lo + 1]}" d="${runs(level).map(([x, y, w]) => `M${x} ${y}h${w}v1h${-w}z`).join('')}"/></pattern>`;
+    }
+    return {
+      defs,
+      fill(v) { const t = tone(v); if (t.level === 0) return stops[t.lo]; if (t.level === 64) return stops[t.lo + 1]; return `url(#${id}-${t.lo}-${t.level})`; },
+    };
+  }
+
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const live = document.getElementById('live');
+
+  /* ─────────────────────────────────────────────────────────
+   * MATERIALS. Each paints one day as an SVG string from its look:
+   *   v (value), sel (selected), and its own hover memory.
+   * ───────────────────────────────────────────────────────── */
+
+  /* DITHER ─ value is density; form from a lit cap and a shadow side. */
+  const DITHER = {floor: 0.1, ceiling: 0.74, cap: 0.16, depth: 2, lift: 0.22, decay: [1, 0.6, 0.3, 0.1, 0], tick: 1000 / 15};
+  function ditherMaterial() {
+    const tide = ditherScale('ht', ['#123257', '#2a6c9e', '#79c2d6', '#e3f5ef']);
+    const ember = ditherScale('he', ['#45192a', '#9c3a3c', '#ec8a4f', '#fde3b4']);
+    const mem = VALUES.map(() => ({released: undefined}));
+    let tick = 0, timer = 0;
+    const glowOf = (m) => (m.released === undefined ? 0 : m.released < 0 ? 1 : DITHER.decay[Math.min(4, tick - m.released)]);
+    const toneOf = (v) => DITHER.floor + (DITHER.ceiling - DITHER.floor) * Math.min(v, MAXV) / MAXV;
+    function tile(x, y, v, sel, lift, size = CELL) {
+      const sc = sel ? ember : tide;
+      const d = size >= CELL ? DITHER.depth : 1;
+      if (v === 0) {
+        let s = `<rect x="${x}" y="${y}" width="${size}" height="${size}" fill="var(--well)"/>`;
+        if (lift > 0) s += `<rect x="${x}" y="${y}" width="${size}" height="${size}" fill="${sc.fill(lift * 0.5)}" opacity=".45"/>`;
+        if (sel) s += `<rect x="${x + 0.5}" y="${y + 0.5}" width="${size - 1}" height="${size - 1}" fill="none" stroke="${S(2, 'e')}"/>`;
+        return s;
+      }
+      // One form cue only: the lit cap (light from the top-left). No shadow side.
+      const t = toneOf(v) + lift;
+      return `<rect x="${x}" y="${y + d}" width="${size}" height="${size - d}" fill="${sc.fill(t)}"/>`
+        + `<rect x="${x}" y="${y}" width="${size}" height="${d}" fill="${sc.fill(Math.min(DITHER.ceiling + DITHER.cap, t + DITHER.cap))}"/>`;
+    }
+    return {
+      name: 'Dither', note: 'density is the value; a lit cap gives each day its form',
+      defs: tide.defs + ember.defs,
+      paint(d, sel) { return tile(cx(d), cy(d), VALUES[d], sel, Math.round(glowOf(mem[d]) * DITHER.lift * 20) / 20); },
+      legend(x, y) { return [0, 2, 4, 6, 8].map((v, k) => tile(x + k * 16, y, v, false, 0, 12)).join(''); },
+      legendWidth: 5 * 16 - 4,
+      hover(chart, from, to) {
+        if (from !== null) { mem[from].released = reduced ? undefined : tick; chart.repaint(from); }
+        if (to !== null) { mem[to].released = -1; chart.repaint(to); }
+        if (!timer && !reduced) timer = setInterval(() => {
+          tick++;
+          let busy = false;
+          mem.forEach((m, d) => { if (m.released >= 0) { if (glowOf(m) === 0) m.released = undefined; else busy = true; chart.repaint(d); } });
+          if (!busy) { clearInterval(timer); timer = 0; }
+        }, DITHER.tick);
+      },
+    };
+  }
+
+  /* PIXEL ─ 3×3 sprites of 8px pixels, four levels, the pointer is a light. */
+  const PX = 8;
+  const PIXEL_BODY = (k, p) => [null, mixc(S(1, p), S(2, p), 40), S(2, p), mixc(S(2, p), S(3, p), 50), S(3, p)][k];
+  function sprite(x, y, k, p) {
+    if (k === 0) return `<rect x="${x + PX}" y="${y + PX}" width="${PX}" height="${PX}" fill="color-mix(in oklab, var(--ink) 9%, transparent)"/>`;
+    const b = PIXEL_BODY(k, p);
+    // Simplified sprite: one body tone and, from level 2 up, one lit pixel at the top-left
+    // (where the light lands; it also shows the 8px pixel scale on every tile). No side
+    // columns, no foot, no corner tones: inner bands made the calendar noisy and low
+    // days muddy. Level 1 is a single flat crisp tone.
+    const lit = mixc(b, S(4, p), 30);
+    let s = `<rect x="${x}" y="${y}" width="${3 * PX}" height="${3 * PX}" fill="${b}"/>`;
+    if (k > 1) s += `<rect x="${x}" y="${y}" width="${PX}" height="${PX}" fill="${lit}"/>`;
+    return s;
+  }
+  function pixelMaterial() {
+    return {
+      name: 'Pixel', note: '3×3 tiles of 8px pixels, one lit pixel, four levels; the pointer is a light',
+      paint(d, sel) { return sprite(cx(d), cy(d), levelOf(VALUES[d]), sel ? 'e' : 't'); },
+      legend(x, y) { return [0, 1, 2, 3, 4].map((k, i) => `<rect x="${x + i * 12}" y="${y + 2}" width="${PX}" height="${PX}" fill="${k ? PIXEL_BODY(k, 't') : 'color-mix(in oklab, var(--ink) 9%, transparent)'}"/>`).join(''); },
+      legendWidth: 5 * 12 - 4,
+      setup: pixelLight,
+    };
+  }
+
+  /* SOLID ─ the calm reference. */
+  const SOLID_FILL = (k, p) => (k === 0 ? 'var(--well)' : [null, S(1, p), S(2, p), mixc(S(2, p), S(3, p), 55), S(3, p)][k]);
+  function solidMaterial() {
+    let hot = null;
+    const tile = (x, y, k, p, size = CELL) => `<rect x="${x}" y="${y}" width="${size}" height="${size}" rx="${size >= CELL ? 3 : 2}" fill="${SOLID_FILL(k, p)}"/>`;
+    return {
+      name: 'Solid', note: 'flat tiles in five steps; the calm reference',
+      paint(d, sel) {
+        let s = tile(cx(d), cy(d), levelOf(VALUES[d]), sel ? 'e' : 't');
+        if (d === hot) s += `<rect x="${cx(d) + 0.5}" y="${cy(d) + 0.5}" width="${CELL - 1}" height="${CELL - 1}" rx="2.5" fill="none" stroke="color-mix(in oklab, var(--ink) 55%, transparent)"/>`;
+        return s;
+      },
+      legend(x, y) { return [0, 1, 2, 3, 4].map((k, i) => tile(x + i * 16, y, k, 't', 12)).join(''); },
+      legendWidth: 5 * 16 - 4,
+      hover(chart, from, to) { hot = to; if (from !== null) chart.repaint(from); if (to !== null) chart.repaint(to); },
+    };
+  }
+
+  /* GOOEY ─ each day a vessel; the liquid level is the value. */
+  const GOOEY = {pad: 2, radius: 3, meniscus: 0.8, glint: 0.55, lift: 0.16,
+    hoverIn: 200, hoverOut: 350, blob: 250, trail: 40, fillAt: 0.6, fill: 200, drain: 160, thick: 6};
+  const ease = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : 1 - Math.pow(1 - t, 3));
+  function gooeyMaterial() {
+    const hov = VALUES.map(() => ({from: 0, to: 0, t0: 0, dur: 1}));
+    const hv = (h, now) => h.from + (h.to - h.from) * ease((now - h.t0) / h.dur);
+    let melt = null; // {from, to, t0}
+    let frame = 0, chartRef = null;
+
+    function liquid(x, y, size, level) {
+      const pad = size >= CELL ? GOOEY.pad : 1.5;
+      const ix = x + pad, iw = size - 2 * pad, base = y + size - pad;
+      const h = (size - 2 * pad) * level;
+      if (h < 0.5) return null;
+      const top = base - h, r = Math.min(size >= CELL ? GOOEY.radius : 1.5, h / 2);
+      const men = Math.min(GOOEY.meniscus, h / 10); // a shallow liquid has a shallow meniscus: no smiles at low levels
+      const pts = [];
+      for (let k = 0; k <= 8; k++) { const u = k / 8; pts.push([ix + iw * u, top + men * Math.sin(Math.PI * u)]); }
+      const d = `M${ix + r} ${base}A${r} ${r} 0 0 1 ${ix} ${base - r}` + pts.map(([a, b]) => `L${a.toFixed(2)} ${b.toFixed(2)}`).join('') + `L${ix + iw} ${base - r}A${r} ${r} 0 0 1 ${ix + iw - r} ${base}Z`;
+      const glint = pts.slice(1, -1).map(([a, b], i) => `${i ? 'L' : 'M'}${a.toFixed(2)} ${(b + 0.75).toFixed(2)}`).join('');
+      return {d, glint, h};
+    }
+    function vessel(x, y, v, opts = {}) {
+      const size = opts.size || CELL;
+      const level = Math.min(v, MAXV) / MAXV;
+      const p = opts.sel ? 'e' : 't';
+      const row = opts.row ?? 'L';
+      let s = `<rect x="${x + 0.5}" y="${y + 0.5}" width="${size - 1}" height="${size - 1}" rx="${size >= CELL ? 4 : 2.5}" fill="var(--well)" stroke="color-mix(in oklab, var(--ink) ${opts.sel ? 0 : 10}%, ${opts.sel ? 'var(--e2)' : 'transparent'})"/>`;
+      const body = liquid(x, y, size, level);
+      if (!body) return s;
+      const lift = opts.lift || 0;
+      s += `<path d="${body.d}" fill="url(#gl-${p}-${row})"/>`;
+      // Signal liquid rising (fill) or falling (drain) inside the vessel.
+      if (opts.signal !== undefined && opts.signal > 0.01) { const sg = liquid(x, y, size, level * opts.signal); if (sg) s += `<path d="${sg.d}" fill="url(#gl-e-${row})"/>`; }
+      if (lift > 0.01) s += `<path d="${body.d}" fill="${S(4, p)}" opacity="${(lift * GOOEY.lift).toFixed(3)}"/>`;
+      if (size >= CELL && body.h > 3) s += `<path d="${body.glint}" fill="none" stroke="${S(4, opts.signal >= 0.99 ? 'e' : p)}" stroke-width="1" stroke-linecap="round" opacity="${Math.min(1, GOOEY.glint + 0.4 * lift).toFixed(2)}"/>`;
+      return s;
+    }
+    const centre = (d) => [cx(d) + CELL / 2, cy(d) + CELL / 2];
+
+    function draw(now) {
+      frame = 0;
+      let busy = false;
+      hov.forEach((h, d) => { if (h.active) { chartRef.repaint(d); if (now - h.t0 >= h.dur) h.active = false; else busy = true; } });
+      if (melt) {
+        const t = now - melt.t0;
+        const [ax, ay] = centre(melt.from), [bx, by] = centre(melt.to);
+        const lead = ease(t / GOOEY.blob), trail = ease((t - GOOEY.trail) / GOOEY.blob);
+        const L = [ax + (bx - ax) * lead, ay + (by - ay) * lead], T = [ax + (bx - ax) * trail, ay + (by - ay) * trail];
+        const pinch = Math.max(0, 1 - t / GOOEY.drain);
+        chartRef.blob.innerHTML = t < GOOEY.blob + GOOEY.trail
+          ? `<path d="M${T[0]} ${T[1]}L${L[0]} ${L[1]}" stroke="var(--e2)" stroke-width="${GOOEY.thick}" stroke-linecap="round"/>` + (pinch > 0 ? `<circle cx="${ax}" cy="${ay}" r="${(GOOEY.thick / 2 + 1) * pinch}" fill="var(--e2)"/>` : '')
+          : '';
+        chartRef.repaint(melt.from); chartRef.repaint(melt.to);
+        if (t > GOOEY.blob * GOOEY.fillAt + GOOEY.fill && t > GOOEY.blob + GOOEY.trail) { melt = null; chartRef.blob.innerHTML = ''; }
+        else busy = true;
+      }
+      if (busy) frame = requestAnimationFrame(draw);
+    }
+    const kick = () => { if (!frame) frame = requestAnimationFrame(draw); };
+
+    return {
+      name: 'Gooey', note: 'each day a small vessel; the liquid level is the value',
+      // One light field per row of vessels, fixed in space and lit from above: a full vessel shows
+      // the bright top of the field, a low one only its deep bottom. The liquid is a window onto
+      // the field, as the dither bars' faces are, so level and light agree and never disagree.
+      defs: ['t', 'e'].flatMap((p) => [...[0, 1, 2, 3, 4, 5, 6].map((r) => [r, TOP + r * PITCH, CELL]), ['L', PH + 14, 12]].map(([r, y, size]) =>
+        `<linearGradient id="gl-${p}-${r}" gradientUnits="userSpaceOnUse" x1="0" y1="${y}" x2="0" y2="${y + size}"><stop offset=".08" stop-color="${p === 't' ? '#79c2d6' : '#ec8a4f'}"/><stop offset=".55" stop-color="${p === 't' ? '#2a6c9e' : '#9c3a3c'}"/><stop offset="1" stop-color="${p === 't' ? '#123257' : '#45192a'}"/></linearGradient>`)).join('')
+        + `<filter id="goo" filterUnits="userSpaceOnUse" x="0" y="0" width="${PW + 20}" height="${PH + 20}" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="2" result="b"/><feColorMatrix in="b" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 18 -7"/></filter>`,
+      under: true, // the blob runs beneath the vessels, visible in the gutters
+      paint(d, sel, now = performance.now()) {
+        const lift = hv(hov[d], now);
+        let signal = sel ? 1 : undefined;
+        if (melt) {
+          const t = now - melt.t0;
+          if (d === melt.to) signal = ease((t - GOOEY.blob * GOOEY.fillAt) / GOOEY.fill);
+          if (d === melt.from) signal = 1 - ease(t / GOOEY.drain);
+        }
+        return vessel(cx(d), cy(d), VALUES[d], {row: d % 7, sel: sel && signal >= 0.99, lift, signal: sel || (melt && d === melt.from) ? signal : undefined});
+      },
+      legend(x, y) { return [0, 2, 4, 6, 8].map((v, k) => vessel(x + k * 16, y, v, {size: 12})).join(''); },
+      legendWidth: 5 * 16 - 4,
+      setup(chart) { chartRef = chart; },
+      hover(chart, from, to) {
+        const now = performance.now();
+        for (const [d, on] of [[from, 0], [to, 1]]) {
+          if (d === null) continue;
+          const h = hov[d];
+          const cur = hv(h, now);
+          Object.assign(h, {from: cur, to: on, t0: now, dur: reduced ? 1 : on ? GOOEY.hoverIn : GOOEY.hoverOut, active: true});
+        }
+        kick();
+      },
+      select(chart, from, to) {
+        if (from === null || to === null || reduced) return false;
+        melt = {from, to, t0: performance.now()};
+        kick();
+        return true;
+      },
+    };
+  }
+
+  /* ─────────────────────────────────────────────────────────
+   * POINTER LIGHT (pixel), from pixel.html with the same constants.
+   * One change for a heatmap: each lit pixel's brightness is multiplied by
+   * its surface's albedo, so light never lifts a low day to a high day's tone.
+   * ───────────────────────────────────────────────────────── */
+  const LIGHT = {radius: 26, near: 0.5, speed: 140, ring: 12, wave: 0.22, life: 900, every: 160, steps: 8, ceiling: 0.5};
+  const ALBEDO = [0.45, 0.7, 0.8, 0.9, 1];
+  function pixelLight(chart) {
+    const svg = chart.svg, layer = chart.light;
+    const cells = [];
+    for (let d = 0; d < DAYS; d++) {
+      const k = levelOf(VALUES[d]);
+      for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
+        if (k === 0 && (r !== 1 || c !== 1)) continue;
+        const x = cx(d) + c * PX, y = cy(d) + r * PX;
+        const el = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+        el.setAttribute('x', x); el.setAttribute('y', y); el.setAttribute('width', PX); el.setAttribute('height', PX);
+        el.setAttribute('fill', 'var(--t4)'); el.setAttribute('opacity', '0');
+        layer.appendChild(el);
+        cells.push({r: el, cx: x + PX / 2, cy: y + PX / 2, o: 0, albedo: ALBEDO[k]});
+      }
+    }
+    let pointer = null, lastCell = '', lastWave = 0, frame = 0;
+    const waves = [];
+    function draw(now) {
+      frame = 0;
+      for (let k = waves.length - 1; k >= 0; k--) if (now - waves[k].t > LIGHT.life) waves.splice(k, 1);
+      let alive = false;
+      for (const c of cells) {
+        let v = 0;
+        if (pointer) { const d = Math.hypot(c.cx - pointer.x, c.cy - pointer.y); if (d < LIGHT.radius) v = LIGHT.near * (0.5 + 0.5 * Math.cos(Math.PI * d / LIGHT.radius)); }
+        for (const w of waves) {
+          const age = (now - w.t) / 1000;
+          const off = Math.abs(Math.hypot(c.cx - w.x, c.cy - w.y) - LIGHT.speed * age);
+          if (off < LIGHT.ring) v += LIGHT.wave * (0.5 + 0.5 * Math.cos(Math.PI * off / LIGHT.ring)) * (1 - (age / (LIGHT.life / 1000)) ** 2);
+        }
+        const q = (Math.round(Math.min(1, v) * LIGHT.steps) / LIGHT.steps) * LIGHT.ceiling * c.albedo;
+        if (q !== c.o) { c.r.setAttribute('opacity', q.toFixed(3)); c.o = q; }
+        if (q > 0) alive = true;
+      }
+      if (waves.length || alive) frame = requestAnimationFrame(draw);
+    }
+    const kick = () => { if (!frame) frame = requestAnimationFrame(draw); };
+    function shine(p, wave) {
+      pointer = p;
+      const now = performance.now();
+      const key = p ? `${Math.floor(p.x / PX)},${Math.floor(p.y / PX)}` : '';
+      if (p && wave && !reduced && key !== lastCell && now - lastWave > LIGHT.every) { waves.push({x: p.x, y: p.y, t: now}); lastWave = now; }
+      lastCell = key;
+      kick();
+    }
+    svg.addEventListener('pointermove', (e) => shine(chart.local(e), true));
+    svg.addEventListener('pointerleave', () => shine(null));
+    chart.onKey = (d) => shine({x: cx(d) + CELL / 2, y: cy(d) + CELL / 2}, true);
+    svg.addEventListener('blur', () => shine(null));
+  }
+
+  /* ── Chart: one keyboard stop, hover, selection, readout ── */
+  function build(material, k) {
+    const fig = document.createElement('figure');
+    const legendX = PW - material.legendWidth - 34;
+    fig.innerHTML = `
+      <figcaption><b>${k + 1} · ${material.name}</b><span>${material.note}</span></figcaption>
+      <svg width="${PW}" height="${HEIGHT}" ${material.name === 'Pixel' ? 'shape-rendering="crispEdges"' : ''} tabindex="0" role="group"
+           aria-label="${material.name} calendar heatmap of lessons completed per day, 22 June to 5 November 2026. Arrow keys: left and right by day, up and down by week.">
+        <defs>${material.defs || ''}</defs>
+        ${chrome()}
+        <g class="blob" filter="url(#goo)"></g>
+        <g class="plot">${VALUES.map((_, d) => `<g data-d="${d}"></g>`).join('')}</g>
+        <g class="light"></g>
+        <text class="readout" x="${AXIS}" y="${PH + 24}"></text>
+        <text x="${legendX - 8}" y="${PH + 24}" text-anchor="end">less</text>
+        <g>${material.legend(legendX, PH + 14)}</g>
+        <text x="${PW}" y="${PH + 24}" text-anchor="end">more</text>
+      </svg>`;
+    const svg = fig.querySelector('svg');
+    const groups = [...svg.querySelectorAll('.plot > g')];
+    const readout = svg.querySelector('.readout');
+    const chart = {
+      svg, light: svg.querySelector('.light'), blob: svg.querySelector('.blob'), sel: null, hot: null,
+      repaint(d) { groups[d].innerHTML = material.paint(d, d === chart.sel); },
+      local(e) { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); },
+    };
+    VALUES.forEach((_, d) => chart.repaint(d));
+    material.setup?.(chart);
+
+    function show(d) {
+      readout.textContent = d === null ? '' : `${fmtShort.format(dateOf(d))} · ${VALUES[d] >= MAXV ? `${VALUES[d]} lessons (8+)` : lessons(VALUES[d])}`;
+      svg.querySelectorAll('text.wd').forEach((t) => t.classList.toggle('on', d !== null && +t.dataset.r === d % 7));
+    }
+    function setHot(d) {
+      if (d === chart.hot) return;
+      const from = chart.hot; chart.hot = d;
+      material.hover?.(chart, from, d);
+      show(d ?? chart.sel);
+    }
+    function select(d) {
+      if (d === chart.sel) return;
+      const from = chart.sel; chart.sel = d;
+      material.select?.(chart, from, d);
+      if (from !== null) chart.repaint(from);
+      chart.repaint(d);
+      show(d);
+      live.textContent = `${fmtLong.format(dateOf(d))}: ${lessons(VALUES[d])}`;
+    }
+    const dayAt = (p) => {
+      const w = Math.floor((p.x - AXIS + GUT / 2) / PITCH), r = Math.floor((p.y - TOP + GUT / 2) / PITCH);
+      const d = w * 7 + r;
+      return w >= 0 && w < WEEKS && r >= 0 && r < 7 && d < DAYS ? d : null;
+    };
+    svg.addEventListener('pointermove', (e) => setHot(dayAt(chart.local(e))));
+    svg.addEventListener('pointerleave', () => setHot(null));
+    svg.addEventListener('click', (e) => { const d = dayAt(chart.local(e)); if (d !== null) select(d); });
+    svg.addEventListener('focus', () => { if (chart.sel === null) { select(DAYS - 1); chart.onKey?.(DAYS - 1); } });
+    svg.addEventListener('keydown', (e) => {
+      const step = {ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7}[e.key];
+      let d = chart.sel ?? DAYS - 1;
+      if (step !== undefined) d = Math.min(DAYS - 1, Math.max(0, d + step));
+      else if (e.key === 'Home') d = 0;
+      else if (e.key === 'End') d = DAYS - 1;
+      else return;
+      e.preventDefault();
+      select(d);
+      chart.onKey?.(d);
+      if (material.hover && material.name !== 'Solid') setHot(d); // keyboard focus gets the same attention as the pointer
+    });
+    return fig;
+  }
+
+  const grid = document.getElementById('grid');
+  [ditherMaterial(), pixelMaterial(), solidMaterial(), gooeyMaterial()].forEach((m, k) => grid.appendChild(build(m, k)));
+</script>
+</body>
+</html>

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Pixel prototypes · round 2</title>
+<title>Pixel prototypes · round 3</title>
 <style>
   /*
    * Pixel material, round 2. Owner feedback on round 1: "there is no
@@ -41,8 +41,8 @@
 </head>
 <body>
 <main>
-  <h1>Pixel material · round 2</h1>
-  <p class="lede">Pixels you can see at reading size: an 8px grid, every bar 3 pixels wide, values in whole pixels, with a part pixel for the remainder. Same muted tide palette and top-left light as the dither bars. Move the pointer across a chart: the pixels near it light up, and light ripples out through the grid in waves. (<a href="pixel-r1.html">Round 1</a>)</p>
+  <h1>Pixel material · round 3 · detailing pixel-art bars</h1>
+  <p class="lede">Pixels you can see at reading size: an 8px grid, every bar 3 pixels wide, values in whole pixels, with a part pixel for the remainder. Same muted tide palette and top-left light as the dither bars. Move the pointer across a chart: the pixels near it light up, and light ripples out through the grid in waves. Each study changes one craft detail against the current version; the last combines them. (<a href="pixel-r2.html">Round 2</a> · <a href="pixel-r1.html">Round 1</a>)</p>
   <div class="grid" id="grid"></div>
 </main>
 <script>
@@ -152,16 +152,83 @@
     }).join('');
   }
 
+  /* ── Round 3: detail studies of pixel-art bars ──────────────────
+   * Critique of the current version:
+   *   corners   dropped at 50% opacity: muddy, neither there nor gone
+   *   shading   three flat columns with hard seams
+   *   ground    the bars float: nothing touches the baseline
+   *   glint     no specular pixel, so the form doesn't read as lit
+   *   surface   each 8px pixel is flat; there's room for a 1px bevel
+   * Every study keeps the same palette, grid and light from the top-left.
+   */
+  const H4 = P / 2; // a sub-pixel: half a pixel, for detailing only
+  const sub = (x, y, fill, w = H4, h = H4, extra = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" ${extra}/>`;
+  const LIT = mix(2, 3, 60), LEFT = mix(2, 3, 30), MID = C(2), RIGHT = mix(2, 1, 45), FOOT = mix(2, 1, 55);
+
+  /** A pixel-art bar with each detail switchable. */
+  function artBar(opts) {
+    return DATA.map((v, i) => {
+      const {whole, part} = cells(v);
+      const x0 = xAt(i);
+      const rows = whole + (part > 0.05 ? 1 : 0);
+      const topRow = rows - 1;
+      let s = '';
+      // Contact shadow: the bar's shadow falls to the right along the ground.
+      if (opts.ground && rows) s += sub(x0 + W, base - H4, mix(1, 0, 40), P, H4, 'opacity=".55"');
+      for (let r = 0; r < rows; r++) {
+        const y = base - (r + 1) * P;
+        const isTop = r === topRow;
+        const isPart = isTop && part > 0.05;
+        for (let c = 0; c < COLS; c++) {
+          const x = x0 + c * P;
+          if (isTop) {
+            const corner = c !== 1;
+            const fill = LIT;
+            const hgt = isPart ? Math.max(2, Math.round(P * part / 2) * 2) : P;
+            const yy = y + P - hgt;
+            if (corner && opts.cleanCorners) {
+              // Pixel rounding: the whole top row is lit; only the outer half-pixel corner is dropped.
+              const outer = c === 0 ? x : x + H4;
+              const inner = c === 0 ? x + H4 : x;
+              s += `<rect x="${inner}" y="${yy}" width="${H4}" height="${hgt}" fill="${fill}"/>`;
+              if (hgt > H4) s += `<rect x="${outer}" y="${yy + H4}" width="${H4}" height="${hgt - H4}" fill="${fill}"/>`;
+            } else if (corner) s += `<rect x="${x}" y="${yy}" width="${P}" height="${hgt}" fill="${fill}" opacity=".5"/>`;
+            else s += `<rect x="${x}" y="${yy}" width="${P}" height="${hgt}" fill="${fill}"/>`;
+            continue;
+          }
+          const fill = r === 0 && !opts.cleanCorners ? FOOT : [LEFT, MID, RIGHT][c];
+          s += px(x, y, fill);
+          // A half-pixel foot, not a whole dark row (a whole row reads as a stacked segment).
+          if (r === 0 && opts.cleanCorners) s += sub(x, y + H4, FOOT, P, H4);
+          // Dithered seams: a sub-pixel checker carries each column into the next.
+          if (opts.dither && r > 0) {
+            const odd = r % 2;
+            if (c === 1) s += sub(x, y + odd * H4, LEFT);
+            if (c === 2) s += sub(x, y + (1 - odd) * H4, MID);
+          }
+          // Sub-pixel bevel: a lit top edge and a shaded bottom edge on every pixel.
+          if (opts.bevel) s += sub(x, y, C(4), P, 1, 'opacity=".09"') + sub(x, y + P - 1, C(0), P, 1, 'opacity=".18"');
+        }
+      }
+      // The glint: one bright sub-pixel where the light first lands.
+      if (opts.glint && rows) s += sub(x0 + P, base - rows * P + (part > 0.05 ? P - Math.max(2, Math.round(P * part / 2) * 2) : 0), C(4), H4, H4, 'opacity=".85"');
+      return `<g class="bar">${s}</g>`;
+    }).join('');
+  }
+
   const VARIANTS = [
-    ['Pixel-art bars', 'sprite shading: lit top and left, shaded right, dropped corners', art],
-    ['Tiles', 'each pixel a tile with fine grout; tone steps toward the top', tiles],
-    ['Pixel-rounded', 'flat bars whose top corners step in one pixel', rounded],
-    ['Big dither', 'the ordered dither at a chunky 4px pixel', bigDither],
+    ['Current', 'round 2 as it is: the baseline', () => artBar({})],
+    ['Clean corners', 'pixel-rounded: the outer half-pixel of each top corner dropped; a half-pixel foot', () => artBar({cleanCorners: true})],
+    ['Glint', 'one bright sub-pixel where the light lands', () => artBar({cleanCorners: true, glint: true})],
+    ['Dithered seams', 'a sub-pixel checker carries each column into the next', () => artBar({cleanCorners: true, dither: true})],
+    ['Bevel + ground', 'a 1px bevel on every pixel; a contact shadow on the ground', () => artBar({cleanCorners: true, bevel: true, ground: true})],
+    ['All together', 'clean corners, glint, dithered seams, bevel, ground', () => artBar({cleanCorners: true, glint: true, dither: true, bevel: true, ground: true})],
   ];
+
   document.getElementById('grid').innerHTML = VARIANTS.map(([name, note, draw], k) => `
     <figure>
       <figcaption><b>${k + 1} · ${name}</b><span>${note}</span></figcaption>
-      <svg width="${width}" height="${base + 22}" shape-rendering="crispEdges" data-cell="${draw === bigDither ? 4 : P}">${chrome()}${draw()}<g class="light"></g></svg>
+      <svg width="${width}" height="${base + 22}" shape-rendering="crispEdges" data-cell="${P}">${chrome()}${draw()}<g class="light"></g></svg>
     </figure>`).join('');
 
   /* ─────────────────────────────────────────────────────────
@@ -178,14 +245,16 @@
    * too. Under reduced motion only the near glow remains: no waves.
    * ───────────────────────────────────────────────────────── */
   const LIGHT = {
-    radius: 26,      // px: how far the pointer's own glow reaches
-    near: 0.55,      // brightness at the pointer
-    speed: 260,      // px/s a wave travels
-    ring: 12,        // px: a wave's width
-    wave: 0.35,      // a wave's brightness
-    life: 600,       // ms a wave lasts
-    every: 90,       // ms: at most one new wave this often
-    steps: 4,        // brightness levels
+    // Toned down (owner, round 3): a soft shimmer, not a flash.
+    radius: 24,      // px: how far the pointer's own glow reaches
+    near: 0.45,      // brightness at the pointer
+    speed: 200,      // px/s a wave travels
+    ring: 9,         // px: a wave's width
+    wave: 0.14,      // a wave's brightness
+    life: 450,       // ms a wave lasts
+    every: 220,      // ms: at most one new wave this often
+    steps: 6,        // brightness levels: enough that a gentle wave still registers
+    ceiling: 0.5,    // the brightest a lit pixel gets
   };
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -227,7 +296,7 @@
           const off = Math.abs(d - LIGHT.speed * age);
           if (off < LIGHT.ring) v += LIGHT.wave * (1 - off / LIGHT.ring) * (1 - age / (LIGHT.life / 1000));
         }
-        const q = Math.round(Math.min(1, v) * LIGHT.steps) / LIGHT.steps * 0.6;
+        const q = (Math.round(Math.min(1, v) * LIGHT.steps) / LIGHT.steps) * LIGHT.ceiling;
         if (q !== c.o) { c.r.setAttribute('opacity', q); c.o = q; }
         if (q > 0) alive = true;
       }

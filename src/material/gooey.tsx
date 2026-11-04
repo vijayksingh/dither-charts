@@ -290,4 +290,4 @@ function LitGoo({id, plot, light, shade}: {id: string; plot: PaintContext['plot'
 }
 
 /** The default gooey material: every behaviour on. */
-export const goo = gooey();
+export const goo = /* @__PURE__ */ gooey();

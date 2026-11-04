@@ -1,0 +1,52 @@
+/*
+ * Chart tokens. Everything derives from the host's text color, so a chart
+ * follows light, dark and any themed surface without its own theme switch.
+ * Lengths are whole multiples of the dither pitch (--dc-pitch, 2px), so
+ * axes, gaps and mark edges land on the cell grid.
+ */
+.dc {
+  --dc-pitch: 2px;
+
+  /* Space, in cells (1 cell = pitch). */
+  --dc-space-1: calc(var(--dc-pitch) * 1);   /* 2  hairline offsets */
+  --dc-space-2: calc(var(--dc-pitch) * 2);   /* 4  tick length, label gap */
+  --dc-space-3: calc(var(--dc-pitch) * 4);   /* 8  bar gap at compact sizes */
+  --dc-space-4: calc(var(--dc-pitch) * 6);   /* 12 axis to plot */
+  --dc-space-5: calc(var(--dc-pitch) * 8);   /* 16 plot inset */
+  --dc-space-6: calc(var(--dc-pitch) * 12);  /* 24 title to plot */
+
+  /* Color: one ink, four strengths. Dither carries the data; these carry structure. */
+  --dc-ink: currentColor;
+  --dc-edge: currentColor;                                        /* solid value edge (M-6) */
+  --dc-label: color-mix(in oklab, currentColor 68%, transparent); /* tick and axis text, >= 4.5:1 on page */
+  --dc-rule: color-mix(in oklab, currentColor 22%, transparent);  /* baseline, axis */
+  --dc-grid: color-mix(in oklab, currentColor 10%, transparent);  /* gridlines, recede behind marks */
+
+  /* Type. Numbers align in columns; labels never compete with marks. */
+  --dc-font: inherit;
+  --dc-font-num: ui-monospace, 'SF Mono', Menlo, monospace;
+  --dc-text-tick: 11px;
+  --dc-text-label: 12px;
+  --dc-text-value: 13px;
+  --dc-text-title: 14px;
+  --dc-leading: 1.25;
+
+  /* Edge weights. */
+  --dc-stroke-rule: 1px;
+  --dc-stroke-edge: 2px; /* = pitch: the value edge is exactly one cell */
+
+  color: inherit;
+  font-family: var(--dc-font);
+}
+
+.dc text {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (forced-colors: active) {
+  /* M-8: dither patterns drop out; marks keep a system-color outline. */
+  .dc [data-dc-mark] {
+    fill: Canvas;
+    stroke: CanvasText;
+  }
+}

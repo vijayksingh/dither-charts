@@ -20,7 +20,8 @@ import type {Mark, MarkState, MaterialBase, PaintContext} from '../types';
  *             in direct, out softer.
  * ───────────────────────────────────────────────────────── */
 
-export const GOOEY = {
+// A pure call, not a bare literal: it reads another module's tokens, which would keep it in every bundle.
+export const GOOEY = /* @__PURE__ */ (() => ({
   radius: 3,          // px bottom corners: the vessel's foot
   meniscus: 1.2,      // px the surface dips in the middle (a gentle sine), walls at the value
   slosh: {
@@ -56,7 +57,7 @@ export const GOOEY = {
     lift: 0.35,       // hover glow under the surface
     ripple: {amp: 1, life: 0.32, k: 0.45, speed: 90, reach: 40},
   },
-};
+}))();
 
 export interface GooeyTune {
   radius: number;

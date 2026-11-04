@@ -36,7 +36,8 @@ const LAYOUT = {
 };
 
 /** The marker's glide: hover-in timing, no stagger, never overshooting the point. */
-const GLIDE: TravelConfig = {grow: {duration: 150, ease: EASE.smooth}, shrink: {duration: 150, ease: EASE.smooth}, stagger: false};
+// A pure call, not a bare literal: it reads another module's tokens, which would keep it in every bundle.
+const GLIDE: TravelConfig = /* @__PURE__ */ (() => ({grow: {duration: 150, ease: EASE.smooth}, shrink: {duration: 150, ease: EASE.smooth}, stagger: false}))();
 
 export interface LineChartProps<T> {
   data: readonly T[];

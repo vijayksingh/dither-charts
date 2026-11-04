@@ -19,11 +19,12 @@ import {BANDS} from './dither';
  * Value, edge and grid never change; only density does.
  * ───────────────────────────────────────────────────────── */
 
-export const GLOW = {
+// A pure call, not a bare literal: it reads another module's tokens, which would keep it in every bundle.
+export const GLOW = /* @__PURE__ */ (() => ({
   lift: 0.3,                      // tone added at full glow
   decay: [1, 0.6, 0.3, 0.1, 0],   // glow by ticks since release
   ceiling: 1 - 1 / BANDS,         // lit never turns solid: solid fill belongs to selection
-};
+}))();
 
 export interface Afterglow {
   /** 0..1 glow of a mark. */

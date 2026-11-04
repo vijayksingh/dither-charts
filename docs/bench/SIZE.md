@@ -72,3 +72,7 @@ Budgets are now per slice; each limit is the measured size rounded up to the nex
 | everything | 18,937 B | 19 KB |
 
 Module-level property reads defeat tree-shaking (esbuild keeps `const P = PIXEL.size` and everything it reaches), so painters read plain constants (`SIZE`) or build timings in functions. The same leak already exists outside this change: `GOOEY` (via `DURATION.fast`), `GLOW` and `GLIDE` are retained by every import, core included. Removing it is the next size win.
+
+## Cross-module constants no longer leak (2026-11-05)
+
+`GOOEY`, `GLOW` and `GLIDE` read another module's tokens (`DURATION.fast`, `1 - 1 / BANDS`, `EASE.smooth`). Bundlers treat a top-level property read as possibly side-effectful, so all three stayed in every bundle, core included. Each is now built in a `/* @__PURE__ */` call, and a bundle of core no longer contains them. Measured gain: about 10 B gzip per bundle (core 2,148 → 2,140 B). The objects were small, so the saving is far below the 0.4 KB first estimated. The rule stands for new code: **a top-level constant that reads another module's tokens must be built in a pure call, or it ships everywhere.**

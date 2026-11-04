@@ -55,6 +55,10 @@ interface Material<M = unknown> {
 - **Forced colors:** one shared fallback, with `Highlight` for selected and a `CanvasText` stroke for every mark.
 - **Canvas:** deferred. Before a third material is written, decide whether `paint` returns a backend-neutral `Drawing`.
 
+### Calendar (2026-11-05)
+
+`CalendarChart` (from `demo/prototypes/heatmap.html`) extends the contract in three small ways: a `cell` mark carries `level` (its value as a share of the scale's top, 0..1, travelled; 0 is an empty day); a material may draw its own key with `legend?(levels, ctx)`, one `SWATCH` slot per level, falling back to solid's swatches; and `useCursor` takes an optional `grid: {rows}` so ↑ ↓ move by a column while ← → stay ±1.
+
 ## Better than the benchmark
 
 - **Size:** no Recharts, d3 or motion. Per-entry budgets enforced by `size-limit` in CI from the first extraction: core ≤ 8 KB, chart ≤ 3 KB, material ≤ 2 KB (dither 2.5 KB for three shapes, docs/bench/SIZE.md), curve ≤ 0.5 KB, time scale separate. Public claim: *a bar chart in dither under 15 KB gzip*.

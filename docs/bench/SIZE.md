@@ -38,3 +38,7 @@ Materials now move on shared timing roles (`engine/motion.ts`: a bezier solver p
 ## Materials paint lines as well as bars (2026-11-05)
 
 The line chart joined the library in all four materials. Measured: dither 2.85 KB (cap band, shadow side and per-day afterglow) and gooey 3.93 KB (monotone liquid surface, slosh, glow and ripple). Pixel is 2.83 KB, solid 1.08 KB. The new budgets are dither 3 KB and gooey 4.5 KB; the others are unchanged, and a bar chart in dither is 7.94 KB against the 15 KB claim. If bar-only users shouldn't pay for line code, the next step is to split each material's line painter into its own entry point.
+
+## Calendar cells join every material (2026-11-05): a systemic signal
+
+The calendar heatmap added a `cell` painter to every material. Measured: dither 3.18 KB, pixel 3.22 KB, gooey 4.91 KB. This is the second time a new chart type has pushed material budgets over, because **every material carries the painters for every shape**, so a bar-only user pays for lines and calendars. The new budgets (dither 3.25, pixel 3.25, gooey 5 KB) record today's sizes and are a stopgap. The fix is to split each material into per-shape painters that tree-shake, so a material import costs only the shapes a chart uses, and then restore per-shape budgets. Proposed as its own task.

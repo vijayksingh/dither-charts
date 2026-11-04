@@ -1,7 +1,7 @@
 import type {ReactNode} from 'react';
 import {DURATION, EASE, retarget, tween, tweenDone, tweenValue, type Timing, type Tween} from '../engine/motion';
 import {DATA_TRAVEL} from '../engine/travel';
-import type {Mark, Material, PaintContext} from './types';
+import {SWATCH, WELL, type Mark, type Material, type PaintContext, type Ramp} from './types';
 
 /* ─────────────────────────────────────────────────────────
  * GOOEY MATERIAL: liquid level in a vessel (docs/materials/GOOEY.md)
@@ -32,6 +32,16 @@ import type {Mark, Material, PaintContext} from './types';
  *   surface, a faint glint. No line on top. The surface sloshes with the
  *   level's speed; hover lifts a glow under the surface and sends one small
  *   ripple. No goo filter: nothing travels between vessels, so nothing merges.
+ *
+ * CELLS (demo/prototypes/heatmap.html): each day is a small vessel; the
+ *   liquid level is the value (a full vessel is the scale's top). One FIXED
+ *   light field per row of vessels, lit from above: a full vessel shows the
+ *   field's bright top, a low one only its deep bottom, so level and light
+ *   agree (the bars' window idea, not a second encoding). The meniscus scales
+ *   with depth and shallow liquids get no glint (no smiles at low levels).
+ *   Hover lifts the liquid toward the light. Selection drains the old day,
+ *   a blob runs between the tiles beneath the vessels (the only goo merge),
+ *   and fills the new day from below.
  * ───────────────────────────────────────────────────────── */
 
 export const GOOEY = {
@@ -50,6 +60,19 @@ export const GOOEY = {
   // The pipe under the baseline: the blob travels in it, between the axis and the labels.
   blob: {top: 2, height: 6, duration: DURATION.fast, trail: DURATION.stagger, fillAt: 0.6, fill: 220, drain: 160},
   goo: {blur: 2, contrast: 18}, // gentle: the pipe blob is only 6px tall
+  cell: {
+    pad: 2,           // px between vessel wall and liquid
+    radius: 3,        // px liquid foot corners
+    rim: 4,           // px vessel corners
+    swatch: {pad: 1.5, radius: 1.5, rim: 2.5}, // the same, in a legend swatch
+    wall: 10,         // % ink in the vessel wall
+    meniscus: 0.8,    // px at most; a tenth of the depth below that
+    glint: 0.55,      // surface glint opacity; hover adds glintLift
+    glintLift: 0.4,
+    glintFrom: 3,     // px of liquid below which there is no glint
+    lift: 0.16,       // highlight laid over the liquid at full hover
+    blob: 6,          // px thickness of the blob between tiles
+  },
   line: {
     tension: 0.5,     // tangents scaled down: liquid corners, not rolling hills
     band: 0.3,        // soft light under the surface
@@ -87,7 +110,8 @@ interface ColumnMemory {
 
 interface GroupMemory {
   selected: number | null;
-  blob: {l: Tween; r: Tween} | null;
+  /** Columns: the blob's left and right edges. Cells: its lead and trail, 0..1 from day `a` to day `b`. */
+  blob: {l: Tween; r: Tween; a?: number; b?: number} | null;
   /** The column the signal is draining from, and how full it still is. */
   drain: {index: number; level: Tween} | null;
   fill: Tween;
@@ -126,6 +150,99 @@ function hermite(ys: readonly number[], m: readonly number[], step: number, f: n
   const h01 = -2 * u ** 3 + 3 * u ** 2;
   const h11 = u ** 3 - u ** 2;
   return h00 * ys[i] + h10 * step * m[i] + h01 * ys[i + 1] + h11 * step * m[i + 1];
+}
+
+/** One fixed light field for a row of vessels from y to y + size, lit from above. */
+const rowLight = (id: string, r: Ramp, y: number, size: number) => (
+  <linearGradient key={id} id={id} gradientUnits="userSpaceOnUse" x1="0" y1={y} x2="0" y2={y + size}>
+    <stop offset=".08" stopColor={r.light} />
+    <stop offset=".55" stopColor={r.body} />
+    <stop offset="1" stopColor={r.shadow} />
+  </linearGradient>
+);
+
+/** The goo: blur, then a steep alpha curve, so liquid that touches merges. */
+function gooFilter(id: string, x: number, y: number, width: number, height: number) {
+  const intercept = Math.round((0.5 - (GOOEY.goo.contrast * 5) / 12) * 100) / 100;
+  return (
+    <filter id={id} filterUnits="userSpaceOnUse" x={x} y={y} width={width} height={height} colorInterpolationFilters="sRGB">
+      <feGaussianBlur in="SourceGraphic" stdDeviation={GOOEY.goo.blur} result="blur" />
+      <feColorMatrix in="blur" values={`1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 ${GOOEY.goo.contrast} ${intercept}`} />
+    </filter>
+  );
+}
+
+/**
+ * One day's vessel at `level`: the well, the liquid in its row's light field,
+ * the signal liquid rising or draining (`amount`), the hover lift and a glint.
+ */
+function vessel(key: string | number, x: number, y: number, size: number, level: number, field: (signal: boolean) => string, ramp: Ramp, signal: Ramp, full: boolean, amount: number, lift: number) {
+  const C = GOOEY.cell;
+  const small = size <= SWATCH.size;
+  const {pad, radius, rim} = small ? C.swatch : C;
+  const liquid = (share: number) => {
+    const ix = x + pad;
+    const iw = size - 2 * pad;
+    const base = y + size - pad;
+    const h = iw * share;
+    if (h < 0.5) return null;
+    const r = Math.min(radius, h / 2);
+    const men = Math.min(C.meniscus, h / 10);
+    const pts = Array.from({length: 9}, (_, k) => [ix + (iw * k) / 8, base - h + men * Math.sin((Math.PI * k) / 8)]);
+    const d = `M${ix + r} ${base}A${r} ${r} 0 0 1 ${ix} ${base - r}${pts.map(([a, b]) => `L${a.toFixed(2)} ${b.toFixed(2)}`).join('')}L${ix + iw} ${base - r}A${r} ${r} 0 0 1 ${ix + iw - r} ${base}Z`;
+    return {d, h, glint: pts.slice(1, -1).map(([a, b], i) => `${i ? 'L' : 'M'}${a.toFixed(2)} ${(b + 0.75).toFixed(2)}`).join('')};
+  };
+  const body = liquid(level);
+  const hue = full ? signal : ramp;
+  const rising = amount > 0.01 && !full && body ? liquid(level * amount) : null;
+  return (
+    <g key={key}>
+      <rect x={x + 0.5} y={y + 0.5} width={size - 1} height={size - 1} rx={rim} fill={WELL} stroke={full ? signal.body : `color-mix(in oklab, currentColor ${C.wall}%, transparent)`} />
+      {body && <path d={body.d} fill={field(full)} />}
+      {rising && <path d={rising.d} fill={field(true)} />}
+      {body && lift > 0.01 && <path d={body.d} fill={hue.highlight} opacity={lift * C.lift} />}
+      {body && !small && body.h > C.glintFrom && <path d={body.glint} fill="none" stroke={hue.highlight} strokeLinecap="round" opacity={Math.min(1, C.glint + C.glintLift * lift)} />}
+    </g>
+  );
+}
+
+/** Cells: vessels in per-row light fields, with the selection blob running beneath them. */
+function vessels(marks: readonly Mark[], memories: readonly ColumnMemory[], ctx: PaintContext, g: GroupMemory) {
+  const {ramp, signal, plot} = ctx;
+  const id = `${ctx.id}-liquid`;
+  const size = marks[0].height;
+  const fill = Math.min(1, Math.max(0, tweenValue(g.fill)));
+  const drain = g.drain ? tweenValue(g.drain.level) : 0;
+  const rows = [...new Set(marks.map((m) => m.y))];
+  const centre = (m: Mark) => [m.x + m.width / 2, m.y + m.height / 2];
+  let blob: ReactNode = null;
+  if (g.blob && g.blob.a !== undefined) {
+    const [ax, ay] = centre(marks[g.blob.a]);
+    const [bx, by] = centre(marks[g.blob.b!]);
+    const lead = tweenValue(g.blob.l);
+    const trail = tweenValue(g.blob.r);
+    const C = GOOEY.cell;
+    blob = (
+      <g fill={signal.body} stroke={signal.body} filter={`url(#${id}-goo)`}>
+        <path d={`M${ax + (bx - ax) * trail} ${ay + (by - ay) * trail}L${ax + (bx - ax) * lead} ${ay + (by - ay) * lead}`} strokeWidth={C.blob} strokeLinecap="round" />
+        {drain > 0 && <circle cx={ax} cy={ay} r={(C.blob / 2 + 1) * drain} stroke="none" />}
+      </g>
+    );
+  }
+  return (
+    <g shapeRendering="auto">
+      <defs>
+        {rows.flatMap((y) => [rowLight(`${id}-r${y}`, ramp, y, size), rowLight(`${id}-s${y}`, signal, y, size)])}
+        {blob && gooFilter(`${id}-goo`, plot.x - size, plot.y - size, plot.width + 2 * size, plot.height + 2 * size)}
+      </defs>
+      {blob}
+      {marks.map((mark, i) => {
+        const selected = i === g.selected;
+        const amount = selected ? fill : g.drain?.index === i ? drain : 0;
+        return vessel(mark.id, mark.x, mark.y, size, mark.level ?? 0, (s) => `url(#${id}-${s ? 's' : 'r'}${mark.y})`, ramp, signal, selected && fill > 0.99, amount, tweenValue(memories[i].hover));
+      })}
+    </g>
+  );
 }
 
 const pill = (key: string, x: number, y: number, w: number, h: number) =>
@@ -172,13 +289,23 @@ export function gooey(options: GooeyOptions = {}): Material<ColumnMemory, GroupM
 
   return {
     name: 'gooey',
-    shapes: new Set(['column', 'area', 'stroke']),
+    shapes: new Set(['column', 'area', 'stroke', 'cell']),
     motion: {travel: DATA_TRAVEL, clock: 'frame'},
+
+    legend(levels, ctx) {
+      const id = `${ctx.id}-liquid-key`;
+      return (
+        <g shapeRendering="auto">
+          <defs>{rowLight(id, ctx.ramp, 0, SWATCH.size)}</defs>
+          {levels.map((l, i) => vessel(i, i * SWATCH.step, 0, SWATCH.size, l, () => `url(#${id})`, ctx.ramp, ctx.signal, false, 0, 0))}
+        </g>
+      );
+    },
 
     init: (mark) => ({last: mark.y, amp: 0, phase: 0, hover: tween(0)}),
 
     step(mark, state, m, ctx) {
-      if (mark.kind !== 'column') return false;
+      if (mark.kind !== 'column' && mark.kind !== 'cell') return false;
       const {dt, reduced} = ctx;
       let moving = false;
       // Slosh: amplitude follows the level's speed, then calms.
@@ -237,13 +364,22 @@ export function gooey(options: GooeyOptions = {}): Material<ColumnMemory, GroupM
         const from = g.selected === null ? null : marks[g.selected];
         const to = now === null ? null : marks[now];
         if (g.primed && melt && !reduced && from && to) {
-          const right = to.x > from.x;
-          const l = tween(from.x);
-          const r = tween(from.x + from.width);
           const trail = GOOEY.blob.trail / 1000;
-          retarget(l, to.x, blobTiming, right ? trail : 0);
-          retarget(r, to.x + to.width, blobTiming, right ? 0 : trail);
-          g.blob = {l, r};
+          if (to.kind === 'cell') {
+            // Lead and trail run 0 → 1 from the old day's centre to the new one's.
+            const l = tween(0);
+            const r = tween(0);
+            retarget(l, 1, blobTiming);
+            retarget(r, 1, blobTiming, trail);
+            g.blob = {l, r, a: g.selected!, b: now!};
+          } else {
+            const right = to.x > from.x;
+            const l = tween(from.x);
+            const r = tween(from.x + from.width);
+            retarget(l, to.x, blobTiming, right ? trail : 0);
+            retarget(r, to.x + to.width, blobTiming, right ? 0 : trail);
+            g.blob = {l, r};
+          }
           const level = tween(1);
           retarget(level, 0, {duration: GOOEY.blob.drain, ease: EASE.smooth});
           g.drain = {index: g.selected!, level};
@@ -278,6 +414,7 @@ export function gooey(options: GooeyOptions = {}): Material<ColumnMemory, GroupM
     paintGroup(marks, _states, memories, _nodes, ctx, g) {
       const area = marks.find((mk) => mk.kind === 'area' && mk.points && mk.points.length > 1);
       if (area) return liquidLine(area, ctx, g.line);
+      if (marks[0]?.kind === 'cell') return vessels(marks, memories, ctx, g);
       const {ramp, signal, plot} = ctx;
       const id = `${ctx.id}-liquid`;
       const base = plot.y + plot.height;
@@ -323,19 +460,12 @@ export function gooey(options: GooeyOptions = {}): Material<ColumnMemory, GroupM
         const r = tweenValue(g.blob.r);
         goo.push(pill('blob', Math.min(l, r), base + GOOEY.blob.top, Math.abs(r - l), GOOEY.blob.height));
       }
-      const intercept = Math.round((0.5 - (GOOEY.goo.contrast * 5) / 12) * 100) / 100;
-
       return (
         <g shapeRendering="auto">
           <defs>
             {gradient('face', ramp)}
             {gradient('signal', signal)}
-            {goo.length > 0 && (
-              <filter id={`${id}-goo`} filterUnits="userSpaceOnUse" x={plot.x - 30} y={base - 20} width={plot.width + 60} height={40} colorInterpolationFilters="sRGB">
-                <feGaussianBlur in="SourceGraphic" stdDeviation={GOOEY.goo.blur} result="blur" />
-                <feColorMatrix in="blur" values={`1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 ${GOOEY.goo.contrast} ${intercept}`} />
-              </filter>
-            )}
+            {goo.length > 0 && gooFilter(`${id}-goo`, plot.x - 30, base - 20, plot.width + 60, 40)}
           </defs>
           {columns}
           {goo.length > 0 && (

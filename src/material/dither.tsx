@@ -1,7 +1,7 @@
 import type {ReactNode} from 'react';
 import {createDitherScale, type DitherScale} from '../dither';
 import {DATA_TRAVEL} from '../engine/travel';
-import type {Material, Mark, MarkState, PaintContext, Ramp} from './types';
+import {SWATCH, WELL, type Material, type Mark, type MarkState, type PaintContext, type Ramp} from './types';
 
 /* ─────────────────────────────────────────────────────────
  * DITHER MATERIAL (BEHAVIOUR.md C-1…C-6)
@@ -25,6 +25,13 @@ import type {Material, Mark, MarkState, PaintContext, Ramp} from './types';
  * as a double outline); the shadow side extrudes at the right end. Afterglow
  * is per day: the active day's slice of the field lifts and falls back, so
  * a sweep leaves a trail that switches off in Bayer order.
+ *
+ * Cells (demo/prototypes/heatmap.html, round 3): density is the value, one
+ * flat tone per day. ONE form cue: a lit cap (the day's own tone lifted
+ * DITHER.cell.cap, one pitch tall), no shadow side, no shared field (a field
+ * across the calendar would make Mondays read "more", rejected #9). The
+ * ceiling sits below near-white so 8+ never glares. An empty day is a well.
+ * Hover is the same afterglow as columns: lift at once, decay per tick.
  * ───────────────────────────────────────────────────────── */
 
 export const DITHER = {
@@ -37,6 +44,13 @@ export const DITHER = {
   decay: [1, 0.6, 0.3, 0.1, 0], // glow by ticks since release
   dim: -0.18,              // tone offset for dimmed marks
   cap: 3,                  // px the lit edge band reaches inside a line's window
+  cell: {
+    floor: 0.1,            // tone of the lowest non-empty day
+    ceiling: 0.74,         // tone at the top of the scale: between light and highlight, never glaring
+    cap: 0.16,             // tone the lit cap adds over its day
+    well: 0.5,             // share of the glow an empty day's well shows
+    wellOpacity: 0.45,
+  },
 };
 
 /** Line afterglow: tick each day was released at; -1 while active. */
@@ -81,13 +95,35 @@ function lookOf(state: MarkState, memory: DitherMemory, ctx: PaintContext) {
   return {ramp, lift: Math.round(lift * 20) / 20};
 }
 
+/** One day: a flat dither tone under a lit cap, or a well when empty. */
+function tile(x: number, y: number, size: number, level: number, ramp: Ramp, lift: number, ring: string | null, ctx: PaintContext, key: string | number) {
+  const C = DITHER.cell;
+  const fill = scaleFor(ctx.defs(ramp), ramp, ctx.pitch).fill;
+  const cap = ctx.pitch;
+  if (level <= 0)
+    return (
+      <g key={key}>
+        <rect x={x} y={y} width={size} height={size} fill={WELL} />
+        {lift > 0 && <rect x={x} y={y} width={size} height={size} fill={fill(lift * C.well)} opacity={C.wellOpacity} />}
+        {ring && <rect x={x + 0.5} y={y + 0.5} width={size - 1} height={size - 1} fill="none" stroke={ring} />}
+      </g>
+    );
+  const t = C.floor + (C.ceiling - C.floor) * level + lift;
+  return (
+    <g key={key}>
+      <rect x={x} y={y + cap} width={size} height={size - cap} fill={fill(clamp(t))} />
+      <rect x={x} y={y} width={size} height={cap} fill={fill(clamp(Math.min(C.ceiling + C.cap, t + C.cap)))} />
+    </g>
+  );
+}
+
 const toneAt = (row: number, rows: number) => DITHER.floor + (DITHER.ceiling - DITHER.floor) * (row / rows);
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
 
 export const dither: Material<DitherMemory, DitherGroup> = {
   name: 'dither',
   // Columns are windows onto the light field; so is the area under a line, whose stroke is the lit edge.
-  shapes: new Set(['column', 'area', 'stroke']),
+  shapes: new Set(['column', 'area', 'stroke', 'cell']),
   motion: {travel: DATA_TRAVEL},
 
   defs(ramp, pitch, prefix) {
@@ -102,16 +138,21 @@ export const dither: Material<DitherMemory, DitherGroup> = {
     );
   },
 
+  legend: (levels, ctx) => levels.map((l, i) => tile(i * SWATCH.step, 0, SWATCH.size, l, ctx.ramp, 0, null, ctx, i)),
+
   // rows -1: not yet stepped. The first step settles the mark, so the first frame is the rest frame (SSR).
   init: () => ({rows: -1, revealed: []}),
 
   step(mark, state, memory, ctx) {
-    if (mark.kind !== 'column') return false;
-    const rows = Math.max(0, Math.floor(mark.height / ctx.pitch));
-    const settle = memory.rows < 0 || ctx.reduced;
-    for (let r = Math.max(0, memory.rows); r < rows; r++) memory.revealed[r] = settle ? -Infinity : ctx.tick;
-    memory.revealed.length = Math.max(rows, 0);
-    memory.rows = rows;
+    let filling = false;
+    if (mark.kind === 'column') {
+      const rows = Math.max(0, Math.floor(mark.height / ctx.pitch));
+      const settle = memory.rows < 0 || ctx.reduced;
+      for (let r = Math.max(0, memory.rows); r < rows; r++) memory.revealed[r] = settle ? -Infinity : ctx.tick;
+      memory.revealed.length = Math.max(rows, 0);
+      memory.rows = rows;
+      filling = firstFresh(memory, ctx.tick) < rows;
+    } else if (mark.kind !== 'cell') return false;
 
     if (state.active) memory.releasedAt = -1;
     else if (memory.releasedAt === -1) memory.releasedAt = ctx.reduced ? undefined : ctx.tick;
@@ -122,7 +163,6 @@ export const dither: Material<DitherMemory, DitherGroup> = {
       glowing = false;
     }
 
-    const filling = firstFresh(memory, ctx.tick) < rows;
     return filling || glowing;
   },
 
@@ -130,6 +170,7 @@ export const dither: Material<DitherMemory, DitherGroup> = {
     if (mark.kind === 'area') return null; // drawn by the field in paintGroup
     const {ramp, lift} = lookOf(state, memory, ctx);
     if (mark.kind === 'stroke') return null; // the lit edge is the cap band, drawn inside the area's window
+    if (mark.kind === 'cell') return tile(mark.x, mark.y, mark.width, mark.level ?? 0, ramp, lift, state.selected ? ctx.signal.body : null, ctx, mark.id);
     if (mark.height <= 0.5) return null;
     const {pitch, plot} = ctx;
     const d = DITHER.depth;
@@ -194,7 +235,7 @@ export const dither: Material<DitherMemory, DitherGroup> = {
     // Marks that look alike share one clipped field.
     const groups = new Map<string, {ramp: Ramp; lift: number; bodies: ReactNode[]}>();
     marks.forEach((mark, i) => {
-      if (mark.kind === 'stroke') return;
+      if (mark.kind === 'stroke' || mark.kind === 'cell') return;
       const memory = memories[i];
       const settled = mark.kind === 'column' ? firstFresh(memory, ctx.tick) * pitch : 0;
       if (mark.kind === 'column' && settled <= 0) return;

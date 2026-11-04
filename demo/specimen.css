@@ -131,6 +131,10 @@ button:focus-visible {
   max-width: 640px;
   padding-top: 72px;
 }
+/* Twenty weeks of 32px columns need a little more room than a fortnight of bars. */
+.chart-page:has(.calendar-chart) {
+  max-width: 720px;
+}
 .bar-chart {
   width: fit-content;
   max-width: 100%;

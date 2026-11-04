@@ -27,6 +27,8 @@ export interface Mark {
   edges?: readonly number[];
   /** Where the exact value sits (y px) while geometry travels: the crisp value edge. */
   edge?: number;
+  /** A `cell`'s value as a share of the scale's top, 0..1 (travelled). 0 is an empty day. */
+  level?: number;
 }
 
 /** What a mark means right now. Each material decides what that looks like. */
@@ -38,6 +40,15 @@ export interface MarkState {
   disabled: boolean;
   dimmed: boolean;   // another mark is active or selected
 }
+
+/** Legend swatches: each level gets a `size` px slot, `step` px apart, drawn from the origin. */
+export const SWATCH = {size: 12, step: 16};
+
+/** An empty place on the page ground: a day with nothing in it is an absence, not a dark value. */
+export const WELL = 'color-mix(in oklab, currentColor 5%, transparent)';
+
+/** Five discrete steps for a 0..1 level: 0 is empty, then quarters (1–2, 3–4, 5–6, 7+ of 8). */
+export const stepOf = (level: number) => (level <= 0 ? 0 : Math.min(4, Math.ceil(level * 4 - 1e-9)));
 
 export const REST_STATE: MarkState = {active: false, focused: false, pressed: false, selected: false, disabled: false, dimmed: false};
 
@@ -103,5 +114,7 @@ export interface Material<M = unknown, G = unknown> {
   stepGroup?(marks: readonly Mark[], states: readonly MarkState[], memories: readonly M[], group: G, ctx: PaintContext): boolean;
   /** Wraps every mark's nodes: shared surfaces, clips, bridges. */
   paintGroup?(marks: readonly Mark[], states: readonly MarkState[], memories: readonly M[], nodes: ReactNode, ctx: PaintContext, group: G): ReactNode;
+  /** A key (less → more) for `levels` in 0..1, one SWATCH per level. Charts fall back to solid's. */
+  legend?(levels: readonly number[], ctx: PaintContext): ReactNode;
   motion: MotionPersonality;
 }

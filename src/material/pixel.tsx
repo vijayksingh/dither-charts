@@ -1,7 +1,7 @@
 import type {ReactNode} from 'react';
 import {MOTION, staggerOf} from '../engine/motion';
 import {DATA_TRAVEL} from '../engine/travel';
-import type {Mark, MarkState, Material, PaintContext, Ramp} from './types';
+import {stepOf, SWATCH, type Mark, type MarkState, type Material, type PaintContext, type Ramp} from './types';
 
 /* ─────────────────────────────────────────────────────────
  * PIXEL MATERIAL: pixel-art bars (demo/prototypes/pixel.html, owner's pick)
@@ -25,6 +25,13 @@ import type {Mark, MarkState, Material, PaintContext, Ramp} from './types';
  *   shaded relative to the form, never in global bands. The line rounds to
  *   whole pixels; the label states the exact value.
  *
+ * CELLS (demo/prototypes/heatmap.html, round 3): each day a sprite of 3×3
+ *   visible pixels in one flat tone, four steps; from step 2 up ONE lit
+ *   pixel at the top-left, where the light lands (it also shows the pixel
+ *   scale on every tile). An empty day is one dim socket pixel. The pointer
+ *   light crosses the calendar, multiplied by each surface's ALBEDO, so a
+ *   ripple never lifts a low day to a high day's tone.
+ *
  * DATA CHANGE (Tetris drops)
  *   grow     new rows fall in from the top of the plot, stepping down the
  *            grid with gravity, PIXEL.dropGap apart (capped), landing on
@@ -47,6 +54,10 @@ export const PIXEL = {
     steps: 8,         // brightness levels
     ceiling: 0.5,     // the brightest a lit pixel gets
   },
+  sprite: 3,          // pixels across a cell
+  albedo: [0.45, 0.7, 0.8, 0.9, 1], // how much light a cell reflects, by step (empty first)
+  socket: 'color-mix(in oklab, currentColor 9%, transparent)',
+  litPixel: 30,       // % highlight in a cell's lit pixel
 };
 
 interface BarMemory {
@@ -66,6 +77,8 @@ interface GroupMemory {
 
 const mix = (a: string, b: string, pct: number) => `color-mix(in oklab, ${a}, ${b} ${pct}%)`;
 const tones = (r: Ramp) => ({lit: mix(r.body, r.light, 60), left: mix(r.body, r.light, 30), mid: r.body, right: mix(r.body, r.shadow, 45), foot: mix(r.body, r.shadow, 55)});
+/** A cell's flat tone by step: lifted off the ground at step 1, so low days stay crisp. */
+const cellTone = (k: number, r: Ramp) => [PIXEL.socket, mix(r.shadow, r.body, 40), r.body, mix(r.body, r.light, 50), r.light][k];
 const lineTones = (r: Ramp) => ({line: r.light, lineShade: mix(r.light, r.body, 40), body: mix(r.body, r.shadow, 30), left: mix(r.body, r.light, 15), right: mix(r.body, r.shadow, 60), foot: mix(r.body, r.shadow, 65)});
 
 type Source = {x: number; y: number} | null;
@@ -74,7 +87,8 @@ type Source = {x: number; y: number} | null;
 function sourceOf(marks: readonly Mark[], states: readonly MarkState[], ctx: PaintContext): Source {
   if (ctx.pointer) return ctx.pointer;
   const focused = states.findIndex((s) => s.focused);
-  if (focused >= 0) return {x: marks[focused].x + marks[focused].width / 2, y: marks[focused].y};
+  const f = marks[focused];
+  if (f) return {x: f.x + f.width / 2, y: f.kind === 'cell' ? f.y + f.height / 2 : f.y};
   const line = marks.find((m) => m.kind === 'area' && m.points);
   const day = ctx.cursor?.focused ? ctx.cursor.active : null;
   if (line && day !== null && day !== undefined && line.points![day]) return {x: line.points![day][0], y: line.points![day][1]};
@@ -115,8 +129,12 @@ export function pixel(): Material<BarMemory, GroupMemory> {
 
   return {
     name: 'pixel',
-    shapes: new Set(['column', 'area', 'stroke']),
+    shapes: new Set(['column', 'area', 'stroke', 'cell']),
     motion: {travel: DATA_TRAVEL, clock: 'frame'},
+
+    // One pixel per step, centred in its slot.
+    legend: (levels, {ramp}) =>
+      levels.map((l, i) => <rect key={i} x={i * SWATCH.step + (SWATCH.size - P) / 2} y={(SWATCH.size - P) / 2} width={P} height={P} fill={cellTone(stepOf(l), ramp)} />),
 
     init: () => ({rows: 0, falling: [], cooling: [], target: -1, primed: false}),
 
@@ -179,8 +197,8 @@ export function pixel(): Material<BarMemory, GroupMemory> {
       const source = sourceOf(marks, states, ctx);
       const bars: ReactNode[] = [];
       const light: ReactNode[] = [];
-      /** The pointer's glow plus the ripples, quantised, at one pixel's centre. */
-      const lit = (cx: number, cy: number, key: string) => {
+      /** The pointer's glow plus the ripples, quantised, at one pixel's centre, times its albedo. */
+      const lit = (cx: number, cy: number, key: string, albedo = 1) => {
         let v = 0;
         if (source) {
           const d = Math.hypot(cx - source.x, cy - source.y);
@@ -191,7 +209,7 @@ export function pixel(): Material<BarMemory, GroupMemory> {
           const off = Math.abs(Math.hypot(cx - w.x, cy - w.y) - L.speed * age);
           if (off < L.ring) v += L.wave * (0.5 + 0.5 * Math.cos((Math.PI * off) / L.ring)) * (1 - (age / (L.life / 1000)) ** 2);
         }
-        const q = (Math.round(Math.min(1, v) * L.steps) / L.steps) * L.ceiling;
+        const q = (Math.round(Math.min(1, v) * L.steps) / L.steps) * L.ceiling * albedo;
         if (q > 0) light.push(<rect key={key} x={cx - P / 2} y={cy - P / 2} width={P} height={P} fill={ctx.ramp.highlight} opacity={q} />);
       };
       const glowing = !!source || g.waves.length > 0;
@@ -242,6 +260,23 @@ export function pixel(): Material<BarMemory, GroupMemory> {
       }
 
       marks.forEach((mark, i) => {
+        if (mark.kind === 'cell') {
+          const k = stepOf(mark.level ?? 0);
+          const hue = states[i].selected ? ctx.signal : ctx.ramp;
+          const {x, y, id} = mark;
+          const n = PIXEL.sprite;
+          if (!k) {
+            const at = ((n - 1) / 2) * P; // the middle pixel
+            bars.push(<rect key={id} x={x + at} y={y + at} width={P} height={P} fill={states[i].selected ? hue.body : PIXEL.socket} />);
+            if (glowing) lit(x + at + P / 2, y + at + P / 2, `${id}l`, PIXEL.albedo[0]);
+            return;
+          }
+          const tone = cellTone(k, hue);
+          bars.push(<rect key={id} x={x} y={y} width={n * P} height={n * P} fill={tone} />);
+          if (k > 1) bars.push(<rect key={`${id}t`} x={x} y={y} width={P} height={P} fill={mix(tone, hue.highlight, PIXEL.litPixel)} />);
+          if (glowing) for (let c = 0; c < n * n; c++) lit(x + ((c % n) + 0.5) * P, y + (((c / n) | 0) + 0.5) * P, `${id}l${c}`, PIXEL.albedo[k]);
+          return;
+        }
         if (mark.kind !== 'column') return;
         const m = memories[i];
         const hue = states[i].selected ? ctx.signal : ctx.ramp;

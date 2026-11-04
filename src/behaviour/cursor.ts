@@ -6,6 +6,8 @@ import {useEffect, useRef, useState, type KeyboardEvent} from 'react';
  * the same thing in every chart and every material.
  *
  *   ←/→       move between data       Home/End  first, last
+ *   ↑/↓       on a grid: up and down a column (±1)
+ *   ←/→       on a grid: across columns (±rows), as the eye sees it
  *   Enter/Space  toggle selection     pointer   hover moves the cursor
  */
 export interface CursorOptions<T> {
@@ -13,9 +15,11 @@ export interface CursorOptions<T> {
   selected?: number | null;
   defaultSelected?: number | null;
   onSelectedChange?: (index: number | null) => void;
+  /** Data laid out in columns of `rows` (a calendar's weeks): ↑ ↓ move within a column, ← → across columns. */
+  grid?: {rows: number};
 }
 
-export function useCursor<T>({data, selected: selectedProp, defaultSelected = null, onSelectedChange}: CursorOptions<T>) {
+export function useCursor<T>({data, selected: selectedProp, defaultSelected = null, onSelectedChange, grid}: CursorOptions<T>) {
   const [ownSelected, setOwnSelected] = useState<number | null>(defaultSelected);
   const selected = selectedProp !== undefined ? selectedProp : ownSelected;
   const select = (i: number | null) => {
@@ -41,7 +45,9 @@ export function useCursor<T>({data, selected: selectedProp, defaultSelected = nu
   const onKeyDown = (e: KeyboardEvent) => {
     const last = data.length - 1;
     const at = ref.current;
-    const step = ({ArrowRight: 1, ArrowLeft: -1} as Record<string, number>)[e.key];
+    const rows = grid?.rows;
+    // On a grid the arrows move as the eye sees it: data run down each column.
+    const step = (rows ? {ArrowDown: 1, ArrowUp: -1, ArrowRight: rows, ArrowLeft: -rows} : {ArrowRight: 1, ArrowLeft: -1})[e.key as 'ArrowRight'];
     if (step) {
       e.preventDefault();
       point(at === null ? (step > 0 ? 0 : last) : Math.max(0, Math.min(last, at + step)));

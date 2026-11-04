@@ -1,6 +1,7 @@
 import {useEffect, useState} from 'react';
 import {BarChart, type Day} from './prototypes/BarChart';
 import {KitSpecimen} from './KitSpecimen';
+import {Bench} from './Bench';
 
 /* Two deterministic fortnights of lessons completed, so review is repeatable. */
 const NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -46,5 +47,6 @@ export function App() {
     addEventListener('hashchange', on);
     return () => removeEventListener('hashchange', on);
   }, []);
+  if (hash === '#bench') return <Bench />;
   return hash === '#kit' ? <KitSpecimen /> : <ChartPage />;
 }

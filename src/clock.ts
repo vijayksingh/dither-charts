@@ -1,48 +1,76 @@
 import {useEffect, useRef} from 'react';
 
 /**
- * stepClock: the one clock every kit motion runs on (BEHAVIOUR.md, Time layer).
- * A shared 15fps tick, so every chart on a page steps in phase, like sprites
- * on a handheld. One requestAnimationFrame loop serves all subscribers and
- * runs only while someone listens.
- *
- * A slow or hidden frame never bursts to catch up: at most one tick fires per
- * animation frame, so a dropped frame makes motion slower, never jumpier.
- * Browsers pause rAF in hidden tabs, which pauses the clock with them (M-7).
+ * The page clock: one requestAnimationFrame loop for every chart on a page.
+ * Two kinds of listener share it:
+ *   onFrame  every animation frame, with dt in seconds: spring travel
+ *   onTick   a 15fps step, like sprites on a handheld: retro payoffs
+ * The loop runs only while someone listens, and browsers pause it in hidden
+ * tabs (M-7). A slow frame never bursts to catch up: dt is capped and at most
+ * one tick fires per frame, so a stall makes motion slower, never jumpier.
  */
 export const FPS = 15;
 export const TICK_MS = 1000 / FPS;
+/** Longest frame step springs integrate over, in seconds. */
+const MAX_DT = 1 / 30;
 
-type Listener = (tick: number) => void;
+type TickListener = (tick: number) => void;
+type FrameListener = (dt: number, now: number) => void;
 
-const listeners = new Set<Listener>();
-let frame = 0;
+const ticks = new Set<TickListener>();
+const frames = new Set<FrameListener>();
+let raf = 0;
+let running = false;
 let last = 0;
 let carry = 0;
 let tick = 0;
 
 function loop(now: number) {
-  carry += Math.min(now - last, TICK_MS);
+  const elapsed = now - last;
   last = now;
+  const dt = Math.min(elapsed / 1000, MAX_DT);
+  for (const listener of [...frames]) listener(dt, now);
+  carry += Math.min(elapsed, TICK_MS);
   if (carry >= TICK_MS) {
     carry -= TICK_MS;
     tick++;
-    for (const listener of [...listeners]) listener(tick);
+    for (const listener of [...ticks]) listener(tick);
   }
-  frame = requestAnimationFrame(loop);
+  raf = requestAnimationFrame(loop);
 }
 
-/** Listen to ticks; returns the unsubscribe. The loop stops with the last listener. */
-export function onTick(listener: Listener): () => void {
-  listeners.add(listener);
-  if (listeners.size === 1) {
-    last = performance.now();
-    carry = 0;
-    frame = requestAnimationFrame(loop);
+function start() {
+  if (running) return;
+  running = true;
+  last = performance.now();
+  carry = 0;
+  raf = requestAnimationFrame(loop);
+}
+
+function stopIfIdle() {
+  if (running && ticks.size === 0 && frames.size === 0) {
+    running = false;
+    cancelAnimationFrame(raf);
   }
+}
+
+/** Listen to 15fps ticks; returns the unsubscribe. */
+export function onTick(listener: TickListener): () => void {
+  ticks.add(listener);
+  start();
   return () => {
-    listeners.delete(listener);
-    if (listeners.size === 0) cancelAnimationFrame(frame);
+    ticks.delete(listener);
+    stopIfIdle();
+  };
+}
+
+/** Listen to every animation frame (dt in seconds, capped); returns the unsubscribe. */
+export function onFrame(listener: FrameListener): () => void {
+  frames.add(listener);
+  start();
+  return () => {
+    frames.delete(listener);
+    stopIfIdle();
   };
 }
 
@@ -63,7 +91,7 @@ export function useTicks(active: boolean, step: (tick: number) => boolean | void
   }, [active]);
 }
 
-/** prefers-reduced-motion, read live. Kit motion becomes a single cut when true (B-4). */
+/** prefers-reduced-motion, read now. Charts use the reactive `useMotionMode` instead. */
 export function prefersReducedMotion() {
   return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 }

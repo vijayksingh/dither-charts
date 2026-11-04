@@ -75,7 +75,7 @@ function Line<T>({data, x, y, title, caption, unit = '', tickLabel, material = d
   ];
   const states = marks.map(() => REST_STATE);
 
-  const ctx: PaintContext = {id, pitch, ramp, signal, defs: (r) => defsPrefix(material, r, pitch), plot, tick: currentTick(), reduced};
+  const ctx: Omit<PaintContext, 'dt'> = {id, pitch, ramp, signal, defs: (r) => defsPrefix(material, r, pitch), plot, tick: currentTick(), reduced};
   const painted = usePaint(material, marks, states, ctx);
 
   const width = plot.x + plot.width + 16;

@@ -74,10 +74,10 @@ function Bars<T>({data, x, y, title, caption, unit = '', tickLabel, material = d
   const heights = useTravel(targets, {spring: material.motion.travel});
 
   function markAt(i: number, h: number): Mark {
-    return {id: `${id}-${i}`, kind: 'column', index: i, series: String(y), x: band(i), y: base - h, width: band.bandwidth, height: h, base, value: values[i]};
+    return {id: `${id}-${i}`, kind: 'column', index: i, series: String(y), x: band(i), y: base - h, width: band.bandwidth, height: h, base, value: values[i], edge: base - targets[i]};
   }
 
-  const ctx: PaintContext = {
+  const ctx: Omit<PaintContext, 'dt'> = {
     id,
     pitch,
     ramp,

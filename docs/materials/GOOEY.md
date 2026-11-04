@@ -1,0 +1,75 @@
+# Gooey material
+
+Status: **design, before implementation** (2026-11-04). It replaces the spike in `demo/spikes/gooey.tsx`, which the owner judged not polished or delightful.
+
+References: libraries.dev Gooey (owner's link; source notes in `docs/research/GOOEY.md`) and algorecall's segmented melt (`../algorecall/src/platform/ui/buttons/Segmented.tsx`).
+
+## Why the spike fell flat
+
+It was an engineering comparison (geometric vs filter), not a material. The liquid never *did* anything: there was no storyboard of chart behaviours, no lighting, a flat strip for a pool, and motion nobody watched. Both references show what was missing: the liquid acts, it's lit, and everything crisp sits above it.
+
+## The material in one line
+
+Bars are **lit liquid standing in a pool**. Values, selection and attention move the liquid; the value edge and labels stay sharp on top.
+
+## Layers (bottom to top)
+
+1. **Edge layer (goo):** the same shapes shifted down by the depth and filled one step darker. This is algorecall's front edge, which gives the liquid thickness.
+2. **Face layer (goo):** bars, the pool, travelling blobs and pinching drops in the face colour. Blur and alpha-threshold make touching shapes fuse. Each colour gets its own goo group so the hues stay pure.
+3. **Light (inside the face goo):** a soft top-left highlight shape that rides each bar's head and is clipped by the gooed face, so it bends with the liquid (M-4).
+4. **Crisp layer (no filter):** the value edge (a short line at the exact value), gridlines, labels and markers. The liquid can wobble, but the number never does (M-6). This reverses decision 0001's objection; see 0002.
+
+## Behaviours (each is an option; `goo={{morph, melt, bend, merge}}`, all on by default)
+
+### Morph: values change
+- **Verb and object:** the data changes, and the liquid in each bar flows to its new level.
+- **Invariant:** the bar's column and baseline stay put; the crisp value edge goes straight to the new value.
+- **Causal parts:**
+  - The **top leads** on a stiff spring.
+  - The **body follows** on a soft, delayed spring, so a growing bar stretches thin and a shrinking one bulges, then the jelly overshoots and settles.
+  - Bars start **40 ms apart**, left to right.
+- **Neighbour boundary:** this is not dither's fill-in, which changes density; here the shape itself changes.
+- **Forbidden:** a uniform ease-in-out on height; a scale transform.
+
+### Melt: selection moves
+- **Verb and object:** selection moves from bar A to bar B, and a blob of the signal colour runs across.
+- **Invariant:** both bars keep their values. Only the signal liquid travels, along the pool's surface.
+- **Causal parts:**
+  - The blob's **leading edge** heads for B (stiff spring) while the **trailing edge** lets go late (soft spring, 35 ms lag), so the blob stretches across the pool.
+  - A **drop** stays at A and shrinks, pinching off through the goo over 340 ms.
+  - At B, the signal colour fills the bar up from the pool.
+- **Neighbour boundary:** this is not a colour crossfade; the colour *travels*.
+- **Forbidden:** recolouring both bars in place; an arrow.
+
+### Bend: attention
+- **Verb and object:** the pointer or focus is on a bar, which swells and draws its neighbours in.
+- **Invariant:** values and edges don't move; only the body's width and the feet change.
+- **Causal parts:**
+  - The hovered bar widens by a few px.
+  - Its two neighbours **lean** toward it at the head (a small skew).
+  - Their feet bridge in the pool.
+  - On leave they release on the bounce spring.
+- **Neighbour boundary:** this is not dither's afterglow (light); goo answers attention with shape.
+- **Forbidden:** a glow, a scale on the whole bar, dimming by opacity.
+
+### Merge: the pool
+- **Verb and object:** the bars stand in one liquid pool along the baseline.
+- **Invariant:** the baseline is where zero sits, and the pool never rises above it by more than its fixed depth.
+- **Causal parts:**
+  - Feet flow into the pool with concave necks.
+  - A bar falling to zero **sinks into the pool**: its head rounds off and is absorbed.
+  - A bar rising from zero **draws up out of the pool**.
+- **Neighbour boundary:** this is not a baseline rule; the pool is the same liquid as the bars.
+- **Forbidden:** a separate floor rectangle in another colour.
+
+## Motion
+
+- **Bounce:** 0.5 by default, mapped to spring damping.
+- **Stagger:** 40 ms.
+- **Overshoot easing:** used for discrete moves. libraries.dev uses `cubic-bezier(0.34, 1.56, 0.64, 1)` over 550 ms. We use our own springs with matching character.
+- **Reduced motion:** no filter, no morph, no melt, no bend. Bars jump; selection changes colour in place; the pool stays as a static shape (C-4).
+
+## Cost controls
+
+- One filter per colour layer, with a tight `userSpaceOnUse` region.
+- The filter is off above 60 marks, under reduced motion and in forced colors. Shapes then render geometric (the spike's paths) so the chart still reads.

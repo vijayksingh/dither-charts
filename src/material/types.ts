@@ -21,6 +21,8 @@ export interface Mark {
   value: number;
   /** SVG path for `area` and `stroke` marks; x/y/width/height are then its bounds. */
   path?: string;
+  /** Where the exact value sits (y px) while geometry travels: the crisp value edge. */
+  edge?: number;
 }
 
 /** What a mark means right now. Each material decides what that looks like. */
@@ -59,15 +61,22 @@ export interface PaintContext {
   plot: {x: number; y: number; width: number; height: number};
   /** The page clock's tick count. */
   tick: number;
+  /** Seconds since the last paint, capped; 0 on the first. For frame-clocked materials. */
+  dt: number;
   reduced: boolean;
 }
 
 export interface MotionPersonality {
   /** Spring for geometry travel on data change. */
   travel: SpringConfig;
+  /**
+   * What drives the material's own memory: 'tick' steps at 15fps (retro
+   * payoffs), 'frame' every animation frame (liquids, springs). Default 'tick'.
+   */
+  clock?: 'tick' | 'frame';
 }
 
-export interface Material<M = unknown> {
+export interface Material<M = unknown, G = unknown> {
   name: string;
   shapes: ReadonlySet<ShapeKind>;
   /** Shared patterns or filters for one ramp at one pitch; `prefix` is their id prefix. */
@@ -80,7 +89,11 @@ export interface Material<M = unknown> {
    */
   step?(mark: Mark, state: MarkState, memory: M, ctx: PaintContext): boolean;
   paint(mark: Mark, state: MarkState, memory: M, ctx: PaintContext): ReactNode;
+  /** Memory for the whole group: things that belong to no single mark (a travelling selection). */
+  initGroup?(): G;
+  /** Advance group memory in place; true while it still animates. Runs after every mark's step. */
+  stepGroup?(marks: readonly Mark[], states: readonly MarkState[], memories: readonly M[], group: G, ctx: PaintContext): boolean;
   /** Wraps every mark's nodes: shared surfaces, clips, bridges. */
-  paintGroup?(marks: readonly Mark[], states: readonly MarkState[], memories: readonly M[], nodes: ReactNode, ctx: PaintContext): ReactNode;
+  paintGroup?(marks: readonly Mark[], states: readonly MarkState[], memories: readonly M[], nodes: ReactNode, ctx: PaintContext, group: G): ReactNode;
   motion: MotionPersonality;
 }

@@ -109,3 +109,12 @@ From `docs/research/EVILCHARTS.md`.
 6. Pixel, then gooey, then the chart inventory.
 
 Approval record: the owner approved the bar chart's form and motion (`fbdd368`, "noice"), with one change: use the dither family's own palettes, not borrowed colours. On 2026-11-04 they adopted this revised plan.
+
+## Per-shape painters (2026-11-05)
+
+Each chart type has added a painter to every material, so a material import has grown to carry every shape's code: a bar-only chart paid for lines and calendars, and the material budgets were raised twice (`docs/bench/SIZE.md`). The fix is structural:
+
+- **Painter:** owns one family of shapes (`column`; `area` + `stroke`; `cell`) with its own per-mark memory, group memory, step, paint, group paint and, for cells, a legend. A painter never reaches into another painter's memory.
+- **`compose(name, base, painters)`** builds an ordinary `Material`. The base holds what every painter of that material shares: defs, motion, clock, and helpers such as dither's light field and afterglow, pixel's pointer light and gooey's goo filter. The composed material dispatches each mark to its painter by `kind`. Each painter's `stepGroup` and `paintGroup` run over only its own marks, states, memories and nodes. Group memory is one slot per painter. The `Material` contract the charts use is unchanged.
+- **Exports per chart:** `ditherBars`, `ditherLine` and `ditherCalendar` (likewise `pixelBars()`, `solidLine`, `gooeyCalendar(options)` and so on). `dither`, `pixel()`, `solid` and `gooey()` remain everything-materials. Every chart defaults to its own slice and passes its own solid slice to `usePaint` as the fallback for unsupported shapes.
+- **Budgets per slice:** for example "dither · bars", "gooey · line", and each chart with its default slice.

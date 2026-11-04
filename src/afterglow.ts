@@ -30,6 +30,10 @@ export interface Afterglow {
   glow(key: string | number): number;
   /** Tone with glow applied, for a mark at rest tone `tone`. */
   lit(key: string | number, tone: number): number;
+  /** Light a mark and keep it lit (pointer over it, or keyboard-active). */
+  hold(key: string | number): void;
+  /** Let a held mark decay. */
+  release(key: string | number): void;
   /** Pointer and focus handlers that make a mark a phosphor target. Spread onto the mark with data-glow={key}. */
   bind(key: string | number): {
     'data-glow': string;
@@ -84,6 +88,8 @@ export function useAfterglow(): Afterglow {
 
   return {
     glow,
+    hold: (key) => hold(String(key)),
+    release: (key) => release(String(key)),
     lit: (key, tone) => Math.min(Math.max(tone, GLOW.ceiling), tone + glow(key) * GLOW.lift),
     bind: (key) => {
       const k = String(key);

@@ -117,3 +117,110 @@ button:focus-visible {
 .dim {
   color: var(--dc-rule);
 }
+
+/* ── Bar chart prototype: craftingattention's pixel material tokens ── */
+@font-face {
+  font-family: 'Geist Pixel Square';
+  src: url('./fonts/GeistPixel-Square.woff2') format('woff2');
+  font-display: swap;
+}
+:root {
+  --px-highlight: oklch(0.91 0.04 285);
+  --px-light: oklch(0.75 0.11 285);
+  --px-body: oklch(0.58 0.17 285);
+  --px-shadow: oklch(0.37 0.12 285);
+  --px-signal-highlight: oklch(0.91 0.04 175);
+  --px-signal-light: oklch(0.76 0.1 175);
+  --px-signal-body: oklch(0.58 0.1 175);
+  --px-signal-shadow: oklch(0.35 0.065 175);
+  --px-display: 'Geist Pixel Square', ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --px-highlight: oklch(0.94 0.025 285);
+    --px-light: oklch(0.81 0.085 285);
+    --px-body: oklch(0.61 0.18 285);
+    --px-shadow: oklch(0.38 0.15 285);
+    --px-signal-highlight: oklch(0.94 0.035 175);
+    --px-signal-light: oklch(0.8 0.09 175);
+    --px-signal-body: oklch(0.59 0.095 175);
+    --px-signal-shadow: oklch(0.36 0.065 175);
+  }
+}
+.chart-page {
+  max-width: 640px;
+  padding-top: 72px;
+}
+.bar-chart {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 0 var(--dc-space-6);
+}
+.bar-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 24px;
+  margin-bottom: 20px;
+}
+.bar-title {
+  font: 600 15px/1.2 ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: -0.01em;
+  margin: 0 0 4px;
+}
+.bar-caption {
+  margin: 0;
+  color: var(--dc-label);
+  font: 12px/1.2 var(--dc-font-num);
+}
+.bar-readout {
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+}
+.bar-value {
+  font: 400 44px/0.9 var(--px-display);
+  letter-spacing: -0.02em;
+}
+.bar-readout-label {
+  font: 11px/1 var(--dc-font-num);
+  color: var(--dc-label);
+  min-height: 1em;
+}
+.bar-plot {
+  outline: none;
+  overflow-x: auto;
+  cursor: crosshair;
+}
+.bar-plot svg {
+  display: block;
+  overflow: visible;
+}
+.bar-plot:focus-visible {
+  outline: 1px dashed currentColor;
+  outline-offset: 6px;
+}
+.bar-tick,
+.bar-day {
+  font: 10px var(--dc-font-num);
+  fill: var(--dc-label);
+  font-variant-numeric: tabular-nums;
+}
+.bar-chart [data-active] .bar-day,
+.bar-chart [data-selected] .bar-day {
+  fill: currentColor;
+}
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+  box-shadow: none;
+  transform: translate(var(--dc-pitch), var(--dc-pitch));
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

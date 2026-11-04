@@ -1,0 +1,38 @@
+{
+  "name": "@unlocalhosted/dither-charts",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Dithered SVG charts for React",
+  "type": "module",
+  "license": "MIT",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 4193",
+    "build": "tsup src/index.ts --format esm --dts --external react --clean",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/*.test.tsx"
+  },
+  "peerDependencies": {
+    "react": ">=18"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "tsup": "^8.0.0",
+    "tsx": "^4.0.0",
+    "typescript": "^5.8.0",
+    "vite": "^6.0.0"
+  }
+}

@@ -3,13 +3,15 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Pixel grain prototypes</title>
+<title>Pixel prototypes · round 2</title>
 <style>
   /*
-   * Pixel material prototypes. Brief (owner, 2026-11-04): an ILLUSION of
-   * pixels, tasteful and crafted; same restraint as the approved dither bars
-   * (form, one light from the top-left, muted palette, crisp chrome); each
-   * variant differs in one quiet quality, never a costume.
+   * Pixel material, round 2. Owner feedback on round 1: "there is no
+   * pixelation anywhere". Brief now: pixelation is the FIRST thing you read,
+   * at a visible pixel size; taste comes from a muted palette, one light from
+   * the top-left (M-4) and clean craft, never from making pixels invisible.
+   * Every bar sits on one 8px grid: 3 pixels wide, values snapped to whole
+   * pixels, a part pixel on top for the remainder.
    */
   :root {
     --ground: #121110;
@@ -17,15 +19,15 @@
     --label: color-mix(in oklab, var(--ink) 62%, transparent);
     --rule: color-mix(in oklab, var(--ink) 18%, transparent);
     --grid: color-mix(in oklab, var(--ink) 7%, transparent);
-    /* tide, deepest to brightest (dither-family palette) */
     --t0: #07121f; --t1: #123257; --t2: #2a6c9e; --t3: #79c2d6; --t4: #e3f5ef;
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--ground); color: var(--ink); font: 14px/1.5 ui-sans-serif, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
-  main { max-width: 1120px; margin: 0 auto; padding: 48px 16px 96px; }
+  main { max-width: 1160px; margin: 0 auto; padding: 48px 16px 96px; }
   h1 { font-size: 15px; font-weight: 600; margin: 0 0 4px; }
-  .lede { color: var(--label); margin: 0 0 40px; max-width: 64ch; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(500px, 1fr)); gap: 48px 40px; }
+  .lede { color: var(--label); margin: 0 0 40px; max-width: 70ch; }
+  .lede a { color: var(--ink); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(520px, 1fr)); gap: 48px 40px; }
   figure { margin: 0; }
   figcaption { display: flex; gap: 10px; align-items: baseline; margin-bottom: 14px; }
   figcaption b { font: 500 12px ui-monospace, 'SF Mono', Menlo, monospace; letter-spacing: .02em; }
@@ -40,140 +42,127 @@
 </head>
 <body>
 <main>
-  <h1>Pixel grain · five prototypes</h1>
-  <p class="lede">The same fortnight, the same tide palette and the same frontal form as the approved dither bars. Each variant suggests pixels through one quiet quality. Hover a bar.</p>
+  <h1>Pixel material · round 2</h1>
+  <p class="lede">Pixels you can see at reading size: an 8px grid, every bar 3 pixels wide, values in whole pixels, with a part pixel for the remainder. Same muted tide palette and top-left light as the dither bars. Hover a bar. (<a href="pixel-r1.html">Round 1</a>)</p>
   <div class="grid" id="grid"></div>
 </main>
 <script>
   const DATA = [31, 23, 20, 32, 48, 23, 17, 28, 30, 36, 31, 18, 6, 11];
   const DAYS = 'MTWTFSSMTWTFSS';
-  const W = 24, GAP = 12, H = 180, AXIS = 28, TOP = 14, MAX = 60;
+  const P = 8, COLS = 3, GAPC = 2, ROWS = 22, MAX = 60, AXIS = 32, TOP = 12;
+  const W = COLS * P, GAP = GAPC * P, H = ROWS * P;
   const C = (n) => `var(--t${n})`;
-  const width = AXIS + 4 + DATA.length * W + (DATA.length - 1) * GAP + 12;
+  const x0 = AXIS + P;
+  const xAt = (i) => x0 + i * (W + GAP);
+  const width = xAt(DATA.length - 1) + W + P;
   const base = TOP + H;
-  const y = (v) => base - (v / MAX) * H;
+  const yv = (v) => base - (v / MAX) * H;
+  /** Whole pixels and the part pixel for a value. */
+  const cells = (v) => { const exact = (v / MAX) * ROWS; const whole = Math.floor(exact); return {whole, part: exact - whole}; };
+  const px = (x, y, fill, extra = '') => `<rect x="${x}" y="${y}" width="${P}" height="${P}" fill="${fill}" ${extra}/>`;
+  /** The part pixel: a shorter, crisp pixel sitting on the stack (never a faded one). */
+  const partPx = (x, y, fill, part, w = P, inset = 0) => { const h = Math.max(2, Math.round(P * part / 2) * 2); return `<rect x="${x + inset}" y="${y + P - h + inset}" width="${w - 2 * inset}" height="${h - 2 * inset}" fill="${fill}"/>`; };
+  const mix = (a, b, pct) => `color-mix(in oklab, ${C(a)}, ${C(b)} ${pct}%)`;
 
-  // Shared chrome: gridlines, labels. Identical in every prototype.
   function chrome() {
     let s = '';
     for (const t of [0, 20, 40, 60]) {
-      s += `<rect x="${AXIS}" y="${Math.round(y(t))}" width="${width - AXIS}" height="1" fill="var(${t ? '--grid' : '--rule'})"/>`;
-      s += `<text x="${AXIS - 8}" y="${y(t) + 3}" text-anchor="end">${t}</text>`;
+      s += `<rect x="${AXIS}" y="${Math.round(yv(t))}" width="${width - AXIS}" height="1" fill="var(${t ? '--grid' : '--rule'})"/>`;
+      s += `<text x="${AXIS - 8}" y="${yv(t) + 3}" text-anchor="end">${t}</text>`;
     }
     DATA.forEach((_, i) => (s += `<text x="${xAt(i) + W / 2}" y="${base + 15}" text-anchor="middle">${DAYS[i]}</text>`));
     return s;
   }
-  const xAt = (i) => AXIS + 4 + i * (W + GAP);
-  const snap = (v, p) => Math.round(v / p) * p;
 
-  /* 1 · Stepped shoulders: the only pixel cue is the silhouette. The top
-     corners are a two-step staircase, like a hand-pixelled sprite edge;
-     flat body, one lit cap row, one shade column. */
-  function stepped() {
-    const P = 3;
+  /** Walk a bar's pixels: row 0 at the base. The part pixel row is `whole`. */
+  function bar(i, v, paint, hover) {
+    const {whole, part} = cells(v);
+    let s = '';
+    for (let r = 0; r < whole; r++) for (let c = 0; c < COLS; c++) s += paint(xAt(i) + c * P, base - (r + 1) * P, r, c, whole, false);
+    if (part > 0.05) for (let c = 0; c < COLS; c++) s += paint(xAt(i) + c * P, base - (whole + 1) * P, whole, c, whole, part);
+    const rows = whole + (part > 0.05 ? 1 : 0);
+    return `<g class="bar">${s}${hover ? hover(xAt(i), base - rows * P, rows) : ''}</g>`;
+  }
+
+  /* 1 · Pixel-art bars: shaded by pixel-art rules, kept calm. Left column
+     a step lighter, right column a step darker, a lit top row whose corner
+     pixels are dropped to read round, a darker foot. The part pixel sits on
+     top as a shorter pixel, full width. */
+  function art() {
+    const COL = [mix(2, 3, 30), C(2), mix(2, 1, 45)];
+    return DATA.map((v, i) => bar(i, v, (x, y, r, c, whole, part) => {
+      if (part) return partPx(x, y, mix(2, 3, 55), part);
+      if (r === whole - 1) return c === 1 ? px(x, y, mix(2, 3, 60)) : px(x, y, mix(2, 3, 60), 'opacity=".5"');
+      return px(x, y, r === 0 ? mix(2, 1, 55) : COL[c]);
+    }, (x, y, rows) => `<rect class="hl" x="${x}" y="${y}" width="${W}" height="${rows * P}" fill="${C(4)}" opacity=".1"/>`)).join('');
+  }
+
+  /* 2 · Tiles: every pixel a tile with a fine grout line; the tone steps
+     lighter toward the top in whole tiles. Reads as mosaic, not screen. */
+  function tiles() {
+    return DATA.map((v, i) => bar(i, v, (x, y, r, c, whole, part) => {
+      const t = (r + 1) / Math.max(1, whole);
+      if (part) return partPx(x, y, mix(2, 3, 70), part, P, 0.5);
+      const fill = t > 0.85 ? mix(2, 3, 70) : t > 0.35 ? C(2) : mix(2, 1, 50);
+      return `<rect x="${x + 0.5}" y="${y + 0.5}" width="${P - 1}" height="${P - 1}" rx="1" fill="${fill}"/>`;
+    }, (x, y, rows) => `<rect class="hl" x="${x}" y="${y}" width="${W}" height="${rows * P}" fill="${C(4)}" opacity=".14"/>`)).join('');
+  }
+
+  /* 3 · Pixel-rounded bars: flat bars whose top corners step in by one
+     pixel, the way pixel UIs round a rectangle. A lit top row, nothing else.
+     The part pixel is a shorter top row. */
+  function rounded() {
     return DATA.map((v, i) => {
-      const x = xAt(i), top = snap(y(v), P);
-      const path = `M${x} ${base}V${top + 2 * P}h${P}v${-P}h${P}v${-P}h${W - 4 * P}v${P}h${P}v${P}h${P}V${base}Z`;
-      return `<g class="bar">
-        <path d="${path}" fill="${C(2)}"/>
-        <rect x="${x + 2 * P}" y="${top}" width="${W - 4 * P}" height="${P}" fill="${C(3)}"/>
-        <rect x="${x + P}" y="${top + P}" width="${P}" height="${P}" fill="${C(3)}"/>
-        <rect x="${x + W - P}" y="${top + 2 * P}" width="${P}" height="${base - top - 2 * P}" fill="${C(1)}"/>
-        <path class="hl" d="${path}" fill="${C(3)}" opacity=".18"/>
-      </g>`;
+      const {whole, part} = cells(v);
+      const x = xAt(i);
+      const topRow = part > 0.05 ? whole : whole - 1;
+      const tip = base - (topRow + 1) * P;
+      let s = whole > 1 ? `<rect x="${x}" y="${base - (whole - 1) * P}" width="${W}" height="${(whole - 1) * P}" fill="${C(2)}"/>` : '';
+      if (part > 0.05) {
+        s += whole ? `<rect x="${x}" y="${base - whole * P}" width="${W}" height="${P}" fill="${C(2)}"/>` : '';
+        s += partPx(x + P, tip, mix(2, 3, 60), part, P);
+      } else if (whole) {
+        s += px(x + P, tip, mix(2, 3, 60));
+        s += `<rect x="${x}" y="${tip + P / 2}" width="${P}" height="${P / 2}" fill="${C(2)}"/><rect x="${x + 2 * P}" y="${tip + P / 2}" width="${P}" height="${P / 2}" fill="${C(2)}"/>`;
+      }
+      s += `<rect class="hl" x="${x}" y="${tip}" width="${W}" height="${base - tip}" fill="${C(4)}" opacity=".1"/>`;
+      return `<g class="bar">${s}</g>`;
     }).join('');
   }
 
-  /* 2 · Low-res light: crisp silhouette, but the light inside is rendered
-     at low resolution: 6px cells quantised to three tones, brighter toward
-     the top-left. The pixels are in the shading, not the shape. */
-  function lowres() {
-    const P = 4;
+  /* 5 · Big dither: the library's own ordered dither at a chunky 4px pixel,
+     light rising toward the value. The dither family, pixelated. */
+  const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  function bigDither() {
+    const Q = 4;
     return DATA.map((v, i) => {
-      const x = xAt(i), top = y(v), h = base - top;
-      let cells = '';
-      for (let cy = base - P; cy > top - P; cy -= P) {
-        for (let cx = 0; cx < W; cx += P) {
-          // Light from the top-left, relative to this bar: a lit cap band, a
-          // lit left column, the body, and a shaded foot on the right.
-          // Shaded in whole cells, as a pixel artist would: the same at any height.
-          const fromTop = Math.floor((cy - top) / P);
-          const fromBase = Math.floor((base - P - cy) / P);
-          const col = cx / P;
-          const tone = fromTop <= 0 || (col === 0 && fromBase > 1) ? 3 : col === W / P - 1 && fromBase < 2 ? 1 : 2;
-          const yy = Math.max(cy, top), hh = cy + P - yy;
-          if (hh > 0) cells += `<rect x="${x + cx}" y="${yy}" width="${P}" height="${hh}" fill="${C(tone)}"/>`;
+      const {whole, part} = cells(v);
+      const h = (whole + part) * P;
+      const top = base - h;
+      let s = `<rect x="${xAt(i)}" y="${top}" width="${W}" height="${h}" fill="${mix(2, 1, 50)}"/>`;
+      for (let yy = base - Q; yy >= top - 0.01; yy -= Q) {
+        for (let xx = 0; xx < W; xx += Q) {
+          // Light relative to this bar: dense near its top-left, sparse at its foot.
+          const tone = 0.2 + 0.8 * (1 - (yy - top) / Math.max(h, Q)) * (1 - 0.3 * (xx / W));
+          const b = BAYER4[((yy / Q) % 4 + 4) % 4 * 4 + (xx / Q) % 4] / 16;
+          if (tone > b) s += `<rect x="${xAt(i) + xx}" y="${Math.max(yy, top)}" width="${Q}" height="${Math.min(Q, yy + Q - top)}" fill="${tone > 0.8 && b < 0.4 ? mix(2, 3, 65) : C(2)}"/>`;
         }
       }
-      return `<g class="bar">${cells}<rect x="${x}" y="${top}" width="${W}" height="1" fill="${C(4)}" opacity=".7"/><rect class="hl" x="${x}" y="${top}" width="${W}" height="${base - top}" fill="${C(4)}" opacity=".12"/></g>`;
+      s += `<rect class="hl" x="${xAt(i)}" y="${top}" width="${W}" height="${h}" fill="${C(4)}" opacity=".12"/>`;
+      return `<g class="bar">${s}</g>`;
     }).join('');
   }
-
-  /* 3 · Pixel bevel: a flat, muted face with a one-pixel lit edge top-left
-     and a one-pixel shade edge bottom-right: the quiet bevel of old desktop
-     chrome, not a game sprite. Hover presses it in (the bevel inverts). */
-  function bevel() {
-    return DATA.map((v, i) => {
-      const x = xAt(i), top = Math.round(y(v)), h = base - top;
-      return `<g class="bar">
-        <rect x="${x}" y="${top}" width="${W}" height="${h}" fill="${C(2)}"/>
-        <rect x="${x}" y="${top}" width="${W}" height="2" fill="${C(3)}"/>
-        <rect x="${x}" y="${top}" width="2" height="${h}" fill="${C(3)}" opacity=".7"/>
-        <rect x="${x + W - 2}" y="${top + 2}" width="2" height="${h - 2}" fill="${C(1)}"/>
-        <g class="hl"><rect x="${x}" y="${top}" width="${W}" height="2" fill="${C(1)}"/><rect x="${x}" y="${top}" width="2" height="${h}" fill="${C(1)}"/><rect x="${x + W - 2}" y="${top + 2}" width="2" height="${h - 2}" fill="${C(3)}"/></g>
-      </g>`;
-    }).join('');
-  }
-
-  /* 4 · Fine mask: the body is filled with a very fine square-pixel mask
-     (2px pixels, 1px gutters) at low contrast against its own colour, the
-     way a display's pixel grid shows only up close. Reads as a solid bar
-     from a distance; as pixels when you lean in. */
-  function mask() {
-    return DATA.map((v, i) => {
-      const x = xAt(i), top = Math.round(y(v)), h = base - top;
-      return `<g class="bar">
-        <rect x="${x}" y="${top}" width="${W}" height="${h}" fill="${C(2)}"/>
-        <rect x="${x}" y="${top}" width="${W}" height="${h}" fill="url(#mask)"/>
-        <rect x="${x}" y="${top}" width="${W}" height="2" fill="${C(3)}"/>
-        <rect class="hl" x="${x}" y="${top}" width="${W}" height="${h}" fill="url(#maskLit)"/>
-      </g>`;
-    }).join('');
-  }
-
-  /* 5 · Quantised top: the value is shown at a coarser resolution in the
-     silhouette only. The bar top is drawn as a single raised pixel row,
-     offset by one cell (a tiny 'sprite' lip) and everything else stays
-     smooth and calm. The least pixel, the most restraint. */
-  function lip() {
-    const P = 4;
-    return DATA.map((v, i) => {
-      const x = xAt(i), top = snap(y(v), 2);
-      return `<g class="bar">
-        <rect x="${x}" y="${top + P}" width="${W}" height="${base - top - P}" fill="${C(2)}"/>
-        <rect x="${x + P}" y="${top}" width="${W - 2 * P}" height="${P}" fill="${C(3)}"/>
-        <rect x="${x}" y="${top + P}" width="${W}" height="${P / 2}" fill="${C(3)}" opacity=".55"/>
-        <rect class="hl" x="${x + P}" y="${top}" width="${W - 2 * P}" height="${P}" fill="${C(4)}"/>
-      </g>`;
-    }).join('');
-  }
-
-  const DEFS = `<defs>
-    <pattern id="mask" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="1" fill="${C(1)}" opacity=".45"/><rect width="1" height="3" fill="${C(1)}" opacity=".45"/></pattern>
-    <pattern id="maskLit" width="3" height="3" patternUnits="userSpaceOnUse"><rect x="1" y="1" width="2" height="2" fill="${C(3)}" opacity=".35"/></pattern>
-  </defs>`;
 
   const VARIANTS = [
-    ['Stepped shoulders', 'the silhouette carries the pixel: two-step corners, flat body', stepped],
-    ['Low-res light', 'crisp shape; the light is shaded in whole 4px cells', lowres],
-    ['Pixel bevel', 'one-pixel lit and shade edges; hover presses it in', bevel],
-    ['Fine mask', 'a display pixel grid that shows only up close', mask],
-    ['Pixel lip', 'one raised pixel row at the top; everything else calm', lip],
+    ['Pixel-art bars', 'sprite shading: lit top and left, shaded right, dropped corners', art],
+    ['Tiles', 'each pixel a tile with fine grout; tone steps toward the top', tiles],
+    ['Pixel-rounded', 'flat bars whose top corners step in one pixel', rounded],
+    ['Big dither', 'the ordered dither at a chunky 4px pixel', bigDither],
   ];
   document.getElementById('grid').innerHTML = VARIANTS.map(([name, note, draw], k) => `
     <figure>
       <figcaption><b>${k + 1} · ${name}</b><span>${note}</span></figcaption>
-      <svg width="${width}" height="${base + 22}" shape-rendering="crispEdges">${DEFS}${chrome()}${draw()}</svg>
+      <svg width="${width}" height="${base + 22}" shape-rendering="crispEdges">${chrome()}${draw()}</svg>
     </figure>`).join('');
 </script>
 </body>

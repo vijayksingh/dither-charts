@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Pixel grain prototypes</title>
+<style>
+  /*
+   * Pixel material prototypes. Brief (owner, 2026-11-04): an ILLUSION of
+   * pixels, tasteful and crafted; same restraint as the approved dither bars
+   * (form, one light from the top-left, muted palette, crisp chrome); each
+   * variant differs in one quiet quality, never a costume.
+   */
+  :root {
+    --ground: #121110;
+    --ink: #ece6da;
+    --label: color-mix(in oklab, var(--ink) 62%, transparent);
+    --rule: color-mix(in oklab, var(--ink) 18%, transparent);
+    --grid: color-mix(in oklab, var(--ink) 7%, transparent);
+    /* tide, deepest to brightest (dither-family palette) */
+    --t0: #07121f; --t1: #123257; --t2: #2a6c9e; --t3: #79c2d6; --t4: #e3f5ef;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--ground); color: var(--ink); font: 14px/1.5 ui-sans-serif, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  main { max-width: 1120px; margin: 0 auto; padding: 48px 16px 96px; }
+  h1 { font-size: 15px; font-weight: 600; margin: 0 0 4px; }
+  .lede { color: var(--label); margin: 0 0 40px; max-width: 64ch; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(500px, 1fr)); gap: 48px 40px; }
+  figure { margin: 0; }
+  figcaption { display: flex; gap: 10px; align-items: baseline; margin-bottom: 14px; }
+  figcaption b { font: 500 12px ui-monospace, 'SF Mono', Menlo, monospace; letter-spacing: .02em; }
+  figcaption span { color: var(--label); font-size: 12px; }
+  svg { display: block; overflow: visible; }
+  text { font: 10px ui-monospace, 'SF Mono', Menlo, monospace; fill: var(--label); }
+  .bar { cursor: crosshair; }
+  .bar .hl { opacity: 0; transition: opacity 150ms cubic-bezier(.22,1,.36,1); }
+  .bar:hover .hl { opacity: 1; }
+  @media (prefers-reduced-motion: reduce) { .bar .hl { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Pixel grain · five prototypes</h1>
+  <p class="lede">The same fortnight, the same tide palette and the same frontal form as the approved dither bars. Each variant suggests pixels through one quiet quality. Hover a bar.</p>
+  <div class="grid" id="grid"></div>
+</main>
+<script>
+  const DATA = [31, 23, 20, 32, 48, 23, 17, 28, 30, 36, 31, 18, 6, 11];
+  const DAYS = 'MTWTFSSMTWTFSS';
+  const W = 24, GAP = 12, H = 180, AXIS = 28, TOP = 14, MAX = 60;
+  const C = (n) => `var(--t${n})`;
+  const width = AXIS + 4 + DATA.length * W + (DATA.length - 1) * GAP + 12;
+  const base = TOP + H;
+  const y = (v) => base - (v / MAX) * H;
+
+  // Shared chrome: gridlines, labels. Identical in every prototype.
+  function chrome() {
+    let s = '';
+    for (const t of [0, 20, 40, 60]) {
+      s += `<rect x="${AXIS}" y="${Math.round(y(t))}" width="${width - AXIS}" height="1" fill="var(${t ? '--grid' : '--rule'})"/>`;
+      s += `<text x="${AXIS - 8}" y="${y(t) + 3}" text-anchor="end">${t}</text>`;
+    }
+    DATA.forEach((_, i) => (s += `<text x="${xAt(i) + W / 2}" y="${base + 15}" text-anchor="middle">${DAYS[i]}</text>`));
+    return s;
+  }
+  const xAt = (i) => AXIS + 4 + i * (W + GAP);
+  const snap = (v, p) => Math.round(v / p) * p;
+
+  /* 1 · Stepped shoulders: the only pixel cue is the silhouette. The top
+     corners are a two-step staircase, like a hand-pixelled sprite edge;
+     flat body, one lit cap row, one shade column. */
+  function stepped() {
+    const P = 3;
+    return DATA.map((v, i) => {
+      const x = xAt(i), top = snap(y(v), P);
+      const path = `M${x} ${base}V${top + 2 * P}h${P}v${-P}h${P}v${-P}h${W - 4 * P}v${P}h${P}v${P}h${P}V${base}Z`;
+      return `<g class="bar">
+        <path d="${path}" fill="${C(2)}"/>
+        <rect x="${x + 2 * P}" y="${top}" width="${W - 4 * P}" height="${P}" fill="${C(3)}"/>
+        <rect x="${x + P}" y="${top + P}" width="${P}" height="${P}" fill="${C(3)}"/>
+        <rect x="${x + W - P}" y="${top + 2 * P}" width="${P}" height="${base - top - 2 * P}" fill="${C(1)}"/>
+        <path class="hl" d="${path}" fill="${C(3)}" opacity=".18"/>
+      </g>`;
+    }).join('');
+  }
+
+  /* 2 · Low-res light: crisp silhouette, but the light inside is rendered
+     at low resolution: 6px cells quantised to three tones, brighter toward
+     the top-left. The pixels are in the shading, not the shape. */
+  function lowres() {
+    const P = 4;
+    return DATA.map((v, i) => {
+      const x = xAt(i), top = y(v), h = base - top;
+      let cells = '';
+      for (let cy = base - P; cy > top - P; cy -= P) {
+        for (let cx = 0; cx < W; cx += P) {
+          // Light from the top-left, relative to this bar: a lit cap band, a
+          // lit left column, the body, and a shaded foot on the right.
+          // Shaded in whole cells, as a pixel artist would: the same at any height.
+          const fromTop = Math.floor((cy - top) / P);
+          const fromBase = Math.floor((base - P - cy) / P);
+          const col = cx / P;
+          const tone = fromTop <= 0 || (col === 0 && fromBase > 1) ? 3 : col === W / P - 1 && fromBase < 2 ? 1 : 2;
+          const yy = Math.max(cy, top), hh = cy + P - yy;
+          if (hh > 0) cells += `<rect x="${x + cx}" y="${yy}" width="${P}" height="${hh}" fill="${C(tone)}"/>`;
+        }
+      }
+      return `<g class="bar">${cells}<rect x="${x}" y="${top}" width="${W}" height="1" fill="${C(4)}" opacity=".7"/><rect class="hl" x="${x}" y="${top}" width="${W}" height="${base - top}" fill="${C(4)}" opacity=".12"/></g>`;
+    }).join('');
+  }
+
+  /* 3 · Pixel bevel: a flat, muted face with a one-pixel lit edge top-left
+     and a one-pixel shade edge bottom-right: the quiet bevel of old desktop
+     chrome, not a game sprite. Hover presses it in (the bevel inverts). */
+  function bevel() {
+    return DATA.map((v, i) => {
+      const x = xAt(i), top = Math.round(y(v)), h = base - top;
+      return `<g class="bar">
+        <rect x="${x}" y="${top}" width="${W}" height="${h}" fill="${C(2)}"/>
+        <rect x="${x}" y="${top}" width="${W}" height="2" fill="${C(3)}"/>
+        <rect x="${x}" y="${top}" width="2" height="${h}" fill="${C(3)}" opacity=".7"/>
+        <rect x="${x + W - 2}" y="${top + 2}" width="2" height="${h - 2}" fill="${C(1)}"/>
+        <g class="hl"><rect x="${x}" y="${top}" width="${W}" height="2" fill="${C(1)}"/><rect x="${x}" y="${top}" width="2" height="${h}" fill="${C(1)}"/><rect x="${x + W - 2}" y="${top + 2}" width="2" height="${h - 2}" fill="${C(3)}"/></g>
+      </g>`;
+    }).join('');
+  }
+
+  /* 4 · Fine mask: the body is filled with a very fine square-pixel mask
+     (2px pixels, 1px gutters) at low contrast against its own colour, the
+     way a display's pixel grid shows only up close. Reads as a solid bar
+     from a distance; as pixels when you lean in. */
+  function mask() {
+    return DATA.map((v, i) => {
+      const x = xAt(i), top = Math.round(y(v)), h = base - top;
+      return `<g class="bar">
+        <rect x="${x}" y="${top}" width="${W}" height="${h}" fill="${C(2)}"/>
+        <rect x="${x}" y="${top}" width="${W}" height="${h}" fill="url(#mask)"/>
+        <rect x="${x}" y="${top}" width="${W}" height="2" fill="${C(3)}"/>
+        <rect class="hl" x="${x}" y="${top}" width="${W}" height="${h}" fill="url(#maskLit)"/>
+      </g>`;
+    }).join('');
+  }
+
+  /* 5 · Quantised top: the value is shown at a coarser resolution in the
+     silhouette only. The bar top is drawn as a single raised pixel row,
+     offset by one cell (a tiny 'sprite' lip) and everything else stays
+     smooth and calm. The least pixel, the most restraint. */
+  function lip() {
+    const P = 4;
+    return DATA.map((v, i) => {
+      const x = xAt(i), top = snap(y(v), 2);
+      return `<g class="bar">
+        <rect x="${x}" y="${top + P}" width="${W}" height="${base - top - P}" fill="${C(2)}"/>
+        <rect x="${x + P}" y="${top}" width="${W - 2 * P}" height="${P}" fill="${C(3)}"/>
+        <rect x="${x}" y="${top + P}" width="${W}" height="${P / 2}" fill="${C(3)}" opacity=".55"/>
+        <rect class="hl" x="${x + P}" y="${top}" width="${W - 2 * P}" height="${P}" fill="${C(4)}"/>
+      </g>`;
+    }).join('');
+  }
+
+  const DEFS = `<defs>
+    <pattern id="mask" width="3" height="3" patternUnits="userSpaceOnUse"><rect width="3" height="1" fill="${C(1)}" opacity=".45"/><rect width="1" height="3" fill="${C(1)}" opacity=".45"/></pattern>
+    <pattern id="maskLit" width="3" height="3" patternUnits="userSpaceOnUse"><rect x="1" y="1" width="2" height="2" fill="${C(3)}" opacity=".35"/></pattern>
+  </defs>`;
+
+  const VARIANTS = [
+    ['Stepped shoulders', 'the silhouette carries the pixel: two-step corners, flat body', stepped],
+    ['Low-res light', 'crisp shape; the light is shaded in whole 4px cells', lowres],
+    ['Pixel bevel', 'one-pixel lit and shade edges; hover presses it in', bevel],
+    ['Fine mask', 'a display pixel grid that shows only up close', mask],
+    ['Pixel lip', 'one raised pixel row at the top; everything else calm', lip],
+  ];
+  document.getElementById('grid').innerHTML = VARIANTS.map(([name, note, draw], k) => `
+    <figure>
+      <figcaption><b>${k + 1} · ${name}</b><span>${note}</span></figcaption>
+      <svg width="${width}" height="${base + 22}" shape-rendering="crispEdges">${DEFS}${chrome()}${draw()}</svg>
+    </figure>`).join('');
+</script>
+</body>
+</html>

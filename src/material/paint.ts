@@ -1,4 +1,4 @@
-import {useEffect, useReducer, useRef, type ReactNode} from 'react';
+import {createElement, Fragment, useEffect, useReducer, useRef, type ReactNode} from 'react';
 import {onFrame, useTicks} from '../clock';
 import {solid} from './solid';
 import type {Mark, MarkState, Material, PaintContext} from './types';
@@ -60,5 +60,5 @@ export function usePaint(material: Material<any, any>, marks: readonly Mark[], s
 
   const nodes = own.map((mark, i) => material.paint(mark, ownStates[i], ownMemories[i], ctx));
   const painted = material.paintGroup && own.length ? material.paintGroup(own, ownStates, ownMemories, nodes, ctx, memory.current.group) : nodes;
-  return [fallback, painted];
+  return createElement(Fragment, null, fallback, painted);
 }

@@ -44,6 +44,17 @@
     "limit": "2.5 KB"
   },
   {
+    "name": "gooey material",
+    "path": "dist/index.js",
+    "import": "{ gooey }",
+    "ignore": [
+      "react",
+      "react/jsx-runtime"
+    ],
+    "gzip": true,
+    "limit": "3 KB"
+  },
+  {
     "name": "everything",
     "path": "dist/index.js",
     "import": "*",

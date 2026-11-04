@@ -4,7 +4,7 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import {LineChart} from '../src/charts/LineChart';
 import {dither} from '../src/material/dither';
 import {solid} from '../src/material/solid';
-import {gooGeometric} from '../demo/spikes/gooey';
+import {gooey} from '../src/material/gooey';
 import {palettes} from '../src/palettes';
 import type {Material} from '../src/material/types';
 
@@ -38,8 +38,8 @@ test('solid draws a flat area and a light stroke', () => {
 });
 
 test('a material without line shapes falls back to solid, and draws none of its own group paint', () => {
-  const html = chart(gooGeometric);
-  assert.match(html, /data-material="goo-geometric"/);
+  const html = chart(gooey());
+  assert.match(html, /data-material="gooey"/);
   assert.match(html, new RegExp(`stroke="${palettes.tide[3]}"`));
   assert.ok(!html.includes('height="6"'), 'no liquid pool without goo marks');
 });

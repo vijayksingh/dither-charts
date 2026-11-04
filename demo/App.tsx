@@ -1,10 +1,10 @@
-import {useEffect, useState} from 'react';
+import {useEffect, useMemo, useState} from 'react';
 import {BarChart} from '../src/charts/BarChart';
 import {LineChart} from '../src/charts/LineChart';
 import {ChartDefs} from '../src/material/defs';
 import {dither} from '../src/material/dither';
 import {solid} from '../src/material/solid';
-import {gooGeometric, gooFilter} from './spikes/gooey';
+import {gooey} from '../src/material/gooey';
 import {ramp, SIGNAL} from '../src/material/ramp';
 import type {PaletteName} from '../src/palettes';
 
@@ -35,7 +35,8 @@ const PERIODS = [
   {caption: '9 – 22 Nov', days: fortnight(4, 9, 'Nov')},
 ];
 
-const MATERIALS = {dither, solid, 'goo · geometric': gooGeometric, 'goo · filter': gooFilter};
+const MATERIALS = {dither, solid, gooey: null};
+const BEHAVIOURS = ['morph', 'melt', 'bend', 'merge'] as const;
 const SHOWN_PALETTES: PaletteName[] = ['tide', 'ember', 'moss', 'iris', 'riso', 'phosphor'];
 const RAMPS = [...new Set(SHOWN_PALETTES.flatMap((p) => [p, SIGNAL[p]]))].map(ramp);
 
@@ -44,9 +45,13 @@ function ChartPage() {
   const [material, setMaterial] = useState<keyof typeof MATERIALS>('dither');
   const [palette, setPalette] = useState<PaletteName>('tide');
   const [kind, setKind] = useState<'bar' | 'line'>('bar');
+  const [behaviours, setBehaviours] = useState({morph: true, melt: true, bend: true, merge: true});
+  // A material is an identity: rebuild it only when its options change.
+  const goo = useMemo(() => gooey(behaviours), [behaviours]);
+  const chosen = material === 'gooey' ? goo : MATERIALS[material];
   const {caption, days} = PERIODS[period];
   return (
-    <ChartDefs materials={Object.values(MATERIALS)} ramps={RAMPS}>
+    <ChartDefs materials={[dither, solid]} ramps={RAMPS}>
     <main className="dc page chart-page">
       <div className="actions switches" role="group" aria-label="Chart">
         {(['bar', 'line'] as const).map((k) => (
@@ -62,6 +67,15 @@ function ChartPage() {
           </button>
         ))}
       </div>
+      {material === 'gooey' && (
+        <div className="actions switches" role="group" aria-label="Gooey behaviours">
+          {BEHAVIOURS.map((b) => (
+            <button key={b} aria-pressed={behaviours[b]} onClick={() => setBehaviours((o) => ({...o, [b]: !o[b]}))}>
+              {b}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="actions switches" role="group" aria-label="Palette">
         {SHOWN_PALETTES.map((p) => (
           <button key={p} aria-pressed={palette === p} onClick={() => setPalette(p)}>
@@ -70,9 +84,9 @@ function ChartPage() {
         ))}
       </div>
       {kind === 'bar' ? (
-        <BarChart data={days} x="label" y="value" tickLabel={(d) => d.short} unit="lessons" title="Lessons completed" caption={caption} material={MATERIALS[material]} palette={palette} />
+        <BarChart data={days} x="label" y="value" tickLabel={(d) => d.short} unit="lessons" title="Lessons completed" caption={caption} material={chosen} palette={palette} />
       ) : (
-        <LineChart data={days} x="label" y="value" tickLabel={(d) => d.short} unit="lessons" title="Lessons completed" caption={caption} material={MATERIALS[material]} palette={palette} />
+        <LineChart data={days} x="label" y="value" tickLabel={(d) => d.short} unit="lessons" title="Lessons completed" caption={caption} material={chosen} palette={palette} />
       )}
       <div className="actions">
         <button onClick={() => setPeriod(0)} disabled={period === 0}>

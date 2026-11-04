@@ -26,3 +26,7 @@ npx size-limit --json              # machine-readable
 ## Budget change: dither material 2 KB → 2.5 KB (2026-11-04)
 
 The 2 KB per-material budget assumed a material paints one shape. Dither now paints three: columns, the area under a line, and its stroke. It measured 2.01 KB (11 B over) after these trims: a generated Bayer matrix (pinned to the icons' matrix by a test), patterns drawn in cell units with `patternTransform`, and shared cap paths. Further cuts would cost readability. The new limit is 2.5 KB; every other budget is unchanged. Re-check the budget when dither gains `sector` or `point`.
+
+## New entry: gooey material, 3 KB (2026-11-04)
+
+Measured at 2.53 KB gzip. It covers four behaviours (morph, melt, bend and merge), the lit goo filter, and its own springs on the shared integrator. Its budget is 3 KB. A chart that uses only `solid` or `dither` doesn't pay for it.

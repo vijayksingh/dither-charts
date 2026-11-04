@@ -31,3 +31,5 @@ export type {LineChartProps} from './charts/LineChart';
 export {useCursor} from './behaviour/cursor';
 export {usePaint} from './material/paint';
 export {Frame, YGrid} from './chrome/Frame';
+export {gooey, goo, GOOEY} from './material/gooey';
+export type {GooeyOptions} from './material/gooey';

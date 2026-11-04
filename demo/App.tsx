@@ -3,6 +3,7 @@ import {useDialKit} from 'dialkit';
 import {createDitherScale, INK, palettes, type DitherScale} from '../src';
 import {FPS, useTicks} from '../src/clock';
 import {dissolveFrame, useDissolve, DISSOLVE, type DissolveFrame} from '../src/dissolve';
+import {GLOW, useAfterglow, type Afterglow} from '../src/afterglow';
 
 /* Specimen geometry, in cells. */
 const SPECIMEN = {
@@ -12,7 +13,11 @@ const SPECIMEN = {
   rows: 60,         // plot height in cells
   strip: 15,        // clock strip: one cell per tick of a second
   film: {from: 12, to: 44, width: 6}, // filmstrip change, in rows
+  sweep: {columns: 24, width: 4, gap: 2}, // afterglow field: narrow columns to sweep across
 };
+
+/* A fixed wave, so the sweep field is the same on every load. */
+const SWEEP_ROWS = Array.from({length: SPECIMEN.sweep.columns}, (_, i) => Math.round(SPECIMEN.rows * (0.45 + 0.35 * Math.sin(i * 0.55) * Math.cos(i * 0.17))));
 
 const PALETTES = {ink: INK, ...palettes} as Record<string, readonly string[]>;
 
@@ -33,10 +38,12 @@ interface ColumnProps {
 }
 
 /** One dithered column: settled and dissolving bands, plus the solid value edge (M-6). */
-function Column({frame, x, width, rows, pitch, tone, scale}: ColumnProps & {frame: DissolveFrame}) {
+function Column({frame, x, width, rows, pitch, tone, scale, glow, label}: ColumnProps & {frame: DissolveFrame; glow?: ReturnType<Afterglow['bind']>; label?: string}) {
   const y = (row: number) => (rows - row) * pitch;
   return (
-    <g data-dc-mark>
+    <g data-dc-mark {...(glow && {...glow, tabIndex: 0, role: 'img', 'aria-label': label})}>
+      {/* Hit area: the full column, so the beam catches empty rows too. */}
+      {glow && <rect x={x * pitch} width={width * pitch} height={rows * pitch} fill="transparent" />}
       {frame.bands.map((b) => (
         <rect key={b.start} x={x * pitch} y={y(b.end)} width={width * pitch} height={(b.end - b.start) * pitch} fill={scale.fill(tone * b.progress)} />
       ))}
@@ -45,9 +52,44 @@ function Column({frame, x, width, rows, pitch, tone, scale}: ColumnProps & {fram
   );
 }
 
-function LiveColumn({target, speed, spread, ...props}: ColumnProps & {target: number; speed: number; spread: number}) {
+function LiveColumn({target, speed, spread, index, afterglow, ...props}: ColumnProps & {target: number; speed: number; spread: number; index: number; afterglow: Afterglow}) {
   const frame = useDissolve(target, {speed, spread});
-  return <Column frame={frame} {...props} />;
+  return <Column frame={frame} {...props} tone={afterglow.lit(index, props.tone)} glow={afterglow.bind(index)} label={`Column ${index + 1}: ${Math.round((target / props.rows) * 100)}%`} />;
+}
+
+const still = (rows: number): DissolveFrame => dissolveFrame(rows, rows, 0);
+
+function SweepField({pitch, tone, scale}: {pitch: number; tone: number; scale: DitherScale}) {
+  const afterglow = useAfterglow();
+  const {rows, sweep} = SPECIMEN;
+  const width = (sweep.columns * (sweep.width + sweep.gap) - sweep.gap) * pitch;
+  return (
+    <figure className="specimen">
+      <svg width={width} height={rows * pitch + pitch} shapeRendering="crispEdges">
+        {SWEEP_ROWS.map((r, i) => (
+          <Column key={i} frame={still(r)} x={i * (sweep.width + sweep.gap)} width={sweep.width} rows={rows} pitch={pitch} tone={afterglow.lit(i, tone)} scale={scale} glow={afterglow.bind(i)} label={`Column ${i + 1}: ${Math.round((r / rows) * 100)}%`} />
+        ))}
+        <rect y={rows * pitch} width={width} height={1} fill="var(--dc-rule)" />
+      </svg>
+      <figcaption>Sweep the pointer across, or Tab through. Each column lights at once and fades over {GLOW.decay.length - 1} ticks.</figcaption>
+    </figure>
+  );
+}
+
+function GlowFilm({pitch, tone, scale}: {pitch: number; tone: number; scale: DitherScale}) {
+  const {rows, film} = SPECIMEN;
+  const steps = [{label: 'rest', glow: 0}, ...GLOW.decay.map((g, i) => ({label: i === 0 ? 'held' : `+${i}`, glow: g}))];
+  const frame = still(film.to);
+  return (
+    <figure className="specimen film">
+      <svg width={steps.length * (film.width + 2) * pitch} height={rows * pitch + pitch} shapeRendering="crispEdges" aria-hidden>
+        {steps.map((s, i) => (
+          <Column key={i} frame={frame} x={i * (film.width + 2)} width={film.width} rows={rows} pitch={pitch} tone={Math.min(Math.max(tone, GLOW.ceiling), tone + s.glow * GLOW.lift)} scale={scale} />
+        ))}
+      </svg>
+      <figcaption>{steps.map((s) => s.label).join(' · ')}</figcaption>
+    </figure>
+  );
 }
 
 function ClockStrip({pitch, running}: {pitch: number; running: boolean}) {
@@ -108,6 +150,7 @@ export function App() {
   const {speed, spread, pitch, tone} = params;
   const palette = PALETTES[params.palette] ?? INK;
   const scale = useScale(palette, pitch);
+  const afterglow = useAfterglow();
 
   const plotWidth = (columns * columnWidth + (columns - 1) * gap) * pitch;
   const plotHeight = rows * pitch + pitch;
@@ -124,7 +167,7 @@ export function App() {
       </svg>
       <header>
         <h1>Dither Charts · behaviour kit</h1>
-        <p>Primitives 1–2 of 7: the step clock and the Bayer dissolve. Everything below runs on one shared 15fps clock.</p>
+        <p>Primitives 1–3 of 7: the step clock, the Bayer dissolve and the afterglow. Everything below runs on one shared 15fps clock.</p>
       </header>
 
       <section>
@@ -146,7 +189,7 @@ export function App() {
         <figure className="specimen">
           <svg width={plotWidth} height={plotHeight} shapeRendering="crispEdges" role="img" aria-label={`Columns at ${targets.map((t) => Math.round((t / rows) * 100)).join(', ')} percent`}>
             {targets.map((target, i) => (
-              <LiveColumn key={i} target={target} x={i * (columnWidth + gap)} width={columnWidth} rows={rows} pitch={pitch} tone={tone} scale={scale} speed={speed} spread={spread} />
+              <LiveColumn key={i} index={i} afterglow={afterglow} target={target} x={i * (columnWidth + gap)} width={columnWidth} rows={rows} pitch={pitch} tone={tone} scale={scale} speed={speed} spread={spread} />
             ))}
             <rect y={rows * pitch} width={plotWidth} height={1} fill="var(--dc-rule)" />
           </svg>
@@ -174,6 +217,15 @@ export function App() {
             </figure>
           );
         })}
+      </section>
+
+      <section>
+        <h2>afterglow</h2>
+        <p>
+          Attention is the beam and cells are phosphor. A mark lights up {Math.round(GLOW.lift * 100)}% denser at once; on leave it falls back one band per tick. Value and edge never move.
+        </p>
+        <SweepField pitch={pitch} tone={tone} scale={scale} />
+        <GlowFilm pitch={pitch} tone={tone} scale={scale} />
       </section>
     </main>
   );

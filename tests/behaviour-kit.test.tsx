@@ -48,3 +48,14 @@ test('a shrinking value takes as long and ends at the lower value', () => {
   assert.deepEqual(shrink[0], [{top: 44, level: 44}, {top: 44, level: 'edge'}]);
   assert.deepEqual(shrink.at(-1), [{top: 12, level: 44}, {top: 12, level: 'edge'}]);
 });
+
+test('afterglow lights a mark at once and falls back one band per tick', () => {
+  const steps = frames(2).map((f) => f[0].level);
+  // rest, held, then release +1..+4; held stays below solid fill, which belongs to selection.
+  assert.deepEqual(steps, [44, 60, 56, 52, 48, 44]);
+  assert.match(html, /rest · held · \+1 · \+2 · \+3 · \+4/);
+});
+
+test('live marks are keyboard reachable phosphor targets with their value as a label', () => {
+  assert.match(html, /<g data-dc-mark="true" data-glow="0"[^>]*tabindex="0" role="img" aria-label="Column 1: \d+%"/);
+});

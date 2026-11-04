@@ -89,3 +89,10 @@ button:focus-visible {
   outline: 1px dashed currentColor;
   outline-offset: 3px;
 }
+[data-glow] {
+  outline: none;
+}
+[data-glow]:focus-visible {
+  outline: 1px dashed currentColor;
+  outline-offset: 2px;
+}

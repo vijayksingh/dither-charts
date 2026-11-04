@@ -7,10 +7,18 @@ import type {ReactElement} from 'react';
  * Patterns use userSpaceOnUse from the SVG origin, so every mark in a chart
  * shares one cell grid and neighbouring bars never show a seam (M-5).
  */
-export const BAYER = [
-  0, 32, 8, 40, 2, 34, 10, 42, 48, 16, 56, 24, 50, 18, 58, 26, 12, 44, 4, 36, 14, 46, 6, 38, 60, 28, 52, 20, 62, 30, 54, 22,
-  3, 35, 11, 43, 1, 33, 9, 41, 51, 19, 59, 27, 49, 17, 57, 25, 15, 47, 7, 39, 13, 45, 5, 37, 63, 31, 55, 23, 61, 29, 53, 21,
-] as const;
+/**
+ * The icons' Bayer 8x8 matrix (M-1), generated instead of stored: bits of
+ * (x XOR y) and y interleaved from the most significant end. A test pins it
+ * to dither-icons' literal matrix.
+ */
+export const BAYER: readonly number[] = Array.from({length: 64}, (_, i) => {
+  const x = i & 7;
+  const y = i >> 3;
+  let v = 0;
+  for (let b = 0; b < 3; b++) v |= (((x ^ y) >> b) & 1) << (5 - 2 * b) | ((y >> b) & 1) << (4 - 2 * b);
+  return v;
+});
 
 /** 65 coverage levels: level n turns on the n cells with the lowest thresholds. */
 export const LEVELS = 64;
@@ -82,19 +90,14 @@ export function createDitherScale(id: string, palette: readonly string[], pitch 
       if (t.level === LEVELS) return palette[t.lo + 1];
       return `url(#${key(t)})`;
     },
+    // Drawn in cells and scaled by the pitch, so cells stay whole CSS px (M-2).
     defs() {
-      const size = 8 * pitch;
       return (
         <defs>
-          {tones.map((t) => [key(t), t] as const).map(([k, t]) => (
-            <pattern key={k} id={k} width={size} height={size} patternUnits="userSpaceOnUse">
-              {palette[t.lo] !== 'transparent' && <rect width={size} height={size} fill={palette[t.lo]} />}
-              <path
-                fill={palette[t.lo + 1]}
-                d={runs(t.level)
-                  .map(([x, y, w]) => `M${x * pitch} ${y * pitch}h${w * pitch}v${pitch}h${-w * pitch}z`)
-                  .join('')}
-              />
+          {tones.map((t) => (
+            <pattern key={key(t)} id={key(t)} width={8} height={8} patternUnits="userSpaceOnUse" patternTransform={`scale(${pitch})`}>
+              {palette[t.lo] !== 'transparent' && <rect width={8} height={8} fill={palette[t.lo]} />}
+              <path fill={palette[t.lo + 1]} d={runs(t.level).map(([x, y, w]) => `M${x} ${y}h${w}v1h${-w}z`).join('')} />
             </pattern>
           ))}
         </defs>

@@ -57,7 +57,7 @@ interface Material<M = unknown> {
 
 ## Better than the benchmark
 
-- **Size:** no Recharts, d3 or motion. Per-entry budgets enforced by `size-limit` in CI from the first extraction: core ≤ 8 KB, chart ≤ 3 KB, material ≤ 2 KB, curve ≤ 0.5 KB, time scale separate. Public claim: *a bar chart in dither under 15 KB gzip*.
+- **Size:** no Recharts, d3 or motion. Per-entry budgets enforced by `size-limit` in CI from the first extraction: core ≤ 8 KB, chart ≤ 3 KB, material ≤ 2 KB (dither 2.5 KB for three shapes, docs/bench/SIZE.md), curve ≤ 0.5 KB, time scale separate. Public claim: *a bar chart in dither under 15 KB gzip*.
 - **Performance:** one page-level rAF loop and one store per chart with **one React commit per frame**, never a spring per mark component; proven at 500 bars before chrome. Hit testing is arithmetic on geometry, not DOM listeners. Marks are memoised by `(mark, state)`. A canvas backend for large data comes later and implements the same material contract.
 - **Delight:** every material has a personality, not just a colour.
 - **Accessibility:** one keyboard stop per chart with arrow/Home/End/Enter, live announcements, a data table fallback, reduced-motion variants defined by each material, and forced-colors outlines.

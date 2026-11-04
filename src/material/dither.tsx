@@ -83,8 +83,8 @@ export const dither: Material<DitherMemory> = {
       <>
         {scaleFor(prefix, ramp, pitch).defs()}
         {/* Fine texture on lit caps, after the craftingattention 4x4 mark. */}
-        <pattern id={`${prefix}-fine`} width={4 * pitch} height={4 * pitch} patternUnits="userSpaceOnUse">
-          <path d={`M0 0h${pitch}v${pitch}H0ZM${2 * pitch} ${2 * pitch}h${pitch}v${pitch}h${-pitch}Z`} fill={ramp.shadow} opacity=".3" />
+        <pattern id={`${prefix}-fine`} width={4} height={4} patternUnits="userSpaceOnUse" patternTransform={`scale(${pitch})`}>
+          <path d="M0 0h1v1H0ZM2 2h1v1H2Z" fill={ramp.shadow} opacity=".3" />
         </pattern>
       </>
     );
@@ -103,23 +103,24 @@ export const dither: Material<DitherMemory> = {
 
     if (state.active) memory.releasedAt = -1;
     else if (memory.releasedAt === -1) memory.releasedAt = ctx.reduced ? undefined : ctx.tick;
-    if (memory.releasedAt !== undefined && memory.releasedAt >= 0 && glowOf(memory, ctx.tick) === 0) memory.releasedAt = undefined;
+    // Decaying: released at a tick. At rest once the glow reaches zero.
+    let glowing = (memory.releasedAt ?? -1) >= 0;
+    if (glowing && glowOf(memory, ctx.tick) === 0) {
+      memory.releasedAt = undefined;
+      glowing = false;
+    }
 
     const filling = firstFresh(memory, ctx.tick) < rows;
-    const glowing = memory.releasedAt !== undefined && memory.releasedAt >= 0;
     return filling || glowing;
   },
 
   paint(mark, state, memory, ctx) {
     if (mark.kind === 'area') return null; // drawn by the field in paintGroup
-    if (mark.kind === 'stroke') {
-      const hue = state.selected ? ctx.signal : ctx.ramp;
-      return <path key={mark.id} d={mark.path} fill="none" stroke={hue.highlight} strokeWidth={ctx.pitch} strokeLinejoin="round" />;
-    }
+    const {ramp, lift} = lookOf(state, memory, ctx);
+    if (mark.kind === 'stroke') return <path key={mark.id} d={mark.path} fill="none" stroke={ramp.highlight} strokeWidth={ctx.pitch} strokeLinejoin="round" />;
     if (mark.height <= 0.5) return null;
     const {pitch, plot} = ctx;
     const d = DITHER.depth;
-    const {ramp, lift} = lookOf(state, memory, ctx);
     const scale = scaleFor(ctx.defs(ramp), ramp, pitch);
     const plotRows = plot.height / pitch;
     const {x, y: top, width: w, base} = mark;
@@ -133,14 +134,15 @@ export const dither: Material<DitherMemory> = {
     }
     // The partial row under the cap takes the field tone at the cap.
     const partial = mark.height - memory.rows * pitch;
+    const cap = `M${x} ${top}l${d} ${-d}h${w}l${-d} ${d}Z`;
 
     return (
       <g key={mark.id}>
         <path d={`M${x + w} ${top}l${d} ${-d}V${base - d}l${-d} ${d}Z`} fill={ramp.shadow} />
         {fresh}
         {partial > 0 && <rect x={x} y={top} width={w} height={partial} fill={scale.fill(clamp(toneAt(memory.rows, plotRows) + lift))} />}
-        <path d={`M${x} ${top}l${d} ${-d}h${w}l${-d} ${d}Z`} fill={ramp.highlight} />
-        <path d={`M${x} ${top}l${d} ${-d}h${w}l${-d} ${d}Z`} fill={`url(#${ctx.defs(ramp)}-fine)`} />
+        <path d={cap} fill={ramp.highlight} />
+        <path d={cap} fill={`url(#${ctx.defs(ramp)}-fine)`} />
       </g>
     );
   },

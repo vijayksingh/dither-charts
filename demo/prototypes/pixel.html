@@ -35,15 +35,14 @@
   svg { display: block; overflow: visible; }
   text { font: 10px ui-monospace, 'SF Mono', Menlo, monospace; fill: var(--label); }
   .bar { cursor: crosshair; }
-  .bar .hl { opacity: 0; transition: opacity 150ms cubic-bezier(.22,1,.36,1); }
-  .bar:hover .hl { opacity: 1; }
-  @media (prefers-reduced-motion: reduce) { .bar .hl { transition: none; } }
+  .bar .hl { display: none; } /* replaced by pointer light */
+  .light rect { pointer-events: none; }
 </style>
 </head>
 <body>
 <main>
   <h1>Pixel material · round 2</h1>
-  <p class="lede">Pixels you can see at reading size: an 8px grid, every bar 3 pixels wide, values in whole pixels, with a part pixel for the remainder. Same muted tide palette and top-left light as the dither bars. Hover a bar. (<a href="pixel-r1.html">Round 1</a>)</p>
+  <p class="lede">Pixels you can see at reading size: an 8px grid, every bar 3 pixels wide, values in whole pixels, with a part pixel for the remainder. Same muted tide palette and top-left light as the dither bars. Move the pointer across a chart: the pixels near it light up, and light ripples out through the grid in waves. (<a href="pixel-r1.html">Round 1</a>)</p>
   <div class="grid" id="grid"></div>
 </main>
 <script>
@@ -162,8 +161,93 @@
   document.getElementById('grid').innerHTML = VARIANTS.map(([name, note, draw], k) => `
     <figure>
       <figcaption><b>${k + 1} · ${name}</b><span>${note}</span></figcaption>
-      <svg width="${width}" height="${base + 22}" shape-rendering="crispEdges">${chrome()}${draw()}</svg>
+      <svg width="${width}" height="${base + 22}" shape-rendering="crispEdges" data-cell="${draw === bigDither ? 4 : P}">${chrome()}${draw()}<g class="light"></g></svg>
     </figure>`).join('');
+
+  /* ─────────────────────────────────────────────────────────
+   * POINTER LIGHT
+   *
+   * The pointer is a light, and the pixels are what it lights. Every pixel
+   * inside a bar gets an overlay cell whose brightness is recomputed each
+   * frame from two sources:
+   *   near   pixels within LIGHT.radius of the pointer glow, falling off
+   *   waves  each time the pointer enters a new pixel, a ring of light
+   *          spreads out through the whole grid at LIGHT.speed, LIGHT.ring
+   *          wide, fading over LIGHT.life
+   * Brightness is quantised to LIGHT.steps levels, so the light is pixelated
+   * too. Under reduced motion only the near glow remains: no waves.
+   * ───────────────────────────────────────────────────────── */
+  const LIGHT = {
+    radius: 26,      // px: how far the pointer's own glow reaches
+    near: 0.55,      // brightness at the pointer
+    speed: 260,      // px/s a wave travels
+    ring: 12,        // px: a wave's width
+    wave: 0.35,      // a wave's brightness
+    life: 600,       // ms a wave lasts
+    every: 90,       // ms: at most one new wave this often
+    steps: 4,        // brightness levels
+  };
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  document.querySelectorAll('figure svg').forEach((svg) => {
+    const cell = +svg.dataset.cell;
+    const layer = svg.querySelector('.light');
+    // One overlay cell per grid pixel inside each bar.
+    const cells = [];
+    svg.querySelectorAll('.bar').forEach((bar) => {
+      const b = bar.getBBox();
+      for (let y = Math.floor(b.y / cell) * cell; y < b.y + b.height - 0.5; y += cell) {
+        for (let x = b.x; x < b.x + b.width - 0.5; x += cell) {
+          const r = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+          r.setAttribute('x', x); r.setAttribute('y', Math.max(y, b.y)); r.setAttribute('width', cell); r.setAttribute('height', Math.min(cell, y + cell - b.y));
+          r.setAttribute('fill', 'var(--t4)'); r.setAttribute('opacity', '0');
+          layer.appendChild(r);
+          cells.push({r, cx: x + cell / 2, cy: y + cell / 2, o: 0});
+        }
+      }
+    });
+
+    let pointer = null, lastCell = '', lastWave = 0, frame = 0;
+    const waves = [];
+    const toLocal = (e) => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); };
+
+    function draw(now) {
+      frame = 0;
+      for (let k = waves.length - 1; k >= 0; k--) if (now - waves[k].t > LIGHT.life) waves.splice(k, 1);
+      let alive = false;
+      for (const c of cells) {
+        let v = 0;
+        if (pointer) {
+          const d = Math.hypot(c.cx - pointer.x, c.cy - pointer.y);
+          if (d < LIGHT.radius) v = LIGHT.near * (1 - d / LIGHT.radius) ** 2;
+        }
+        for (const w of waves) {
+          const age = (now - w.t) / 1000;
+          const d = Math.hypot(c.cx - w.x, c.cy - w.y);
+          const off = Math.abs(d - LIGHT.speed * age);
+          if (off < LIGHT.ring) v += LIGHT.wave * (1 - off / LIGHT.ring) * (1 - age / (LIGHT.life / 1000));
+        }
+        const q = Math.round(Math.min(1, v) * LIGHT.steps) / LIGHT.steps * 0.6;
+        if (q !== c.o) { c.r.setAttribute('opacity', q); c.o = q; }
+        if (q > 0) alive = true;
+      }
+      if (waves.length || alive) frame = requestAnimationFrame(draw);
+    }
+    const kick = () => { if (!frame) frame = requestAnimationFrame(draw); };
+
+    svg.addEventListener('pointermove', (e) => {
+      pointer = toLocal(e);
+      const key = `${Math.floor(pointer.x / cell)},${Math.floor(pointer.y / cell)}`;
+      const now = performance.now();
+      if (!reduced && key !== lastCell && now - lastWave > LIGHT.every) {
+        waves.push({x: pointer.x, y: pointer.y, t: now});
+        lastWave = now;
+      }
+      lastCell = key;
+      kick();
+    });
+    svg.addEventListener('pointerleave', () => { pointer = null; kick(); });
+  });
 </script>
 </body>
 </html>

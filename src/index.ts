@@ -35,3 +35,4 @@ export {usePaint} from './material/paint';
 export {Frame, YGrid} from './chrome/Frame';
 export {gooey, goo, GOOEY} from './material/gooey';
 export type {GooeyOptions} from './material/gooey';
+export {led, LED} from './material/led';

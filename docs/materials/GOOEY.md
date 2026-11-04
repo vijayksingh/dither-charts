@@ -95,3 +95,16 @@ The owner said the goo transitions didn't feel right and pointed to transitions.
 - **Hover:** in over 200ms with no overshoot; out over 350ms with a 4% bounce.
 - **The pool is gone.** Merging happens only when the selection blob travels. The landing beat gives arrivals their weight instead (the owner's choice).
 - **Budget test** (`tests/motion.test.ts`): data arrives within `MOTION.budget` (700ms); decoration fits `MOTION.tail` (200ms); melt is at most 400ms.
+
+## Redesign: liquid level in a vessel (2026-11-04)
+
+The owner rejected the jelly drops: the round-headed upright pills read as phallic, and the motion felt wrong. The cause: goo's vocabulary (round blobs, which suit dots and menus) had been stretched into columns, and every version was built without watching the motion. Agreed replacement:
+
+- **Shape:** each column is a vessel and the liquid's level is the value. Square shoulders, small foot corners, a flat surface with a gentle sine meniscus (1.2 px) that meets the walls exactly at the value and only dips between them.
+- **Light:** from above. A gradient runs light → body → shadow downward, with a thin glint along the surface and a faint inner wall glint.
+- **Data:** the level travels on the motion roles with no overshoot. The surface sloshes in proportion to the level's speed and calms within the decoration tail.
+- **Selection:** communicating vessels. The old column drains its signal colour, a goo blob runs through a pipe under the baseline, and the new column fills from below. This is the only goo merge.
+- **Hover:** the liquid lifts toward the light and its glint brightens.
+- **Review method:** a filmstrip page (`#film`, `demo/Filmstrip.tsx`) steps the real material at 60 fps and draws frames side by side, so motion can be inspected without a live clock. DialKit sliders tune radius, meniscus, slosh and glint live.
+
+The earlier sections above (drops, pool, bend) are superseded.

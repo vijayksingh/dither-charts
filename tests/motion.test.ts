@@ -59,10 +59,10 @@ test('a retarget mid-flight continues from where the bar is: no jump, no new wai
   assert.ok(travel.x[0] > mid, 'keeps moving at once');
 });
 
-test('gooey selection and landing fit their budgets', () => {
-  const melt = Math.max(GOOEY.blob.trail + GOOEY.blob.duration, GOOEY.blob.duration * GOOEY.blob.fillAt + GOOEY.blob.fill, GOOEY.blob.drop);
+test('gooey selection and slosh fit their budgets', () => {
+  const melt = Math.max(GOOEY.blob.trail + GOOEY.blob.duration, GOOEY.blob.duration * GOOEY.blob.fillAt + GOOEY.blob.fill, GOOEY.blob.drain);
   assert.ok(melt <= 400, `melt takes ${melt}ms`);
   // The body lags but lands with the head, so data arrives within budget; the beat is decoration inside the tail.
   assert.ok(MOTION.staggerTotal + MOTION.grow.duration <= MOTION.budget, 'data arrives within budget');
-  assert.ok(GOOEY.land.duration <= MOTION.tail, 'the landing beat fits the decoration tail');
+  assert.ok(3 * GOOEY.slosh.calm * 1000 <= MOTION.tail, 'the surface calms within the decoration tail');
 });

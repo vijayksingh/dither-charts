@@ -4,7 +4,8 @@ import {LineChart} from '../src/charts/LineChart';
 import {ChartDefs} from '../src/material/defs';
 import {dither} from '../src/material/dither';
 import {solid} from '../src/material/solid';
-import {gooey} from '../src/material/gooey';
+import {gooey, GOOEY} from '../src/material/gooey';
+import {useDialKit} from 'dialkit';
 import {ramp, SIGNAL} from '../src/material/ramp';
 import type {PaletteName} from '../src/palettes';
 
@@ -15,6 +16,7 @@ interface Day {
 }
 import {KitSpecimen} from './KitSpecimen';
 import {Bench} from './Bench';
+import {Filmstrip} from './Filmstrip';
 
 /* Two deterministic fortnights of lessons completed, so review is repeatable. */
 const NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -36,7 +38,7 @@ const PERIODS = [
 ];
 
 const MATERIALS = {dither, solid, gooey: null};
-const BEHAVIOURS = ['morph', 'melt', 'bend', 'land'] as const;
+const BEHAVIOURS = ['slosh', 'melt', 'hover'] as const;
 const SHOWN_PALETTES: PaletteName[] = ['tide', 'ember', 'moss', 'iris', 'riso', 'phosphor'];
 const RAMPS = [...new Set(SHOWN_PALETTES.flatMap((p) => [p, SIGNAL[p]]))].map(ramp);
 
@@ -45,9 +47,20 @@ function ChartPage() {
   const [material, setMaterial] = useState<keyof typeof MATERIALS>('dither');
   const [palette, setPalette] = useState<PaletteName>('tide');
   const [kind, setKind] = useState<'bar' | 'line'>('bar');
-  const [behaviours, setBehaviours] = useState({morph: true, melt: true, bend: true, land: true});
+  const [behaviours, setBehaviours] = useState({slosh: true, melt: true, hover: true});
+  // Live tuning for the liquid (DialKit). Values feed straight into the material.
+  const tune = useDialKit('Gooey', {
+    radius: [GOOEY.radius, 0, 8, 0.5],
+    meniscus: [GOOEY.meniscus, 0, 4, 0.1],
+    sloshMax: [GOOEY.slosh.max, 0, 8, 0.25],
+    sloshCalm: [GOOEY.slosh.calm, 0.02, 0.3, 0.01],
+    glint: [GOOEY.glint, 0, 1, 0.05],
+  });
   // A material is an identity: rebuild it only when its options change.
-  const goo = useMemo(() => gooey(behaviours), [behaviours]);
+  const goo = useMemo(
+    () => gooey({...behaviours, tune: {radius: tune.radius, meniscus: tune.meniscus, sloshMax: tune.sloshMax, sloshCalm: tune.sloshCalm, glint: tune.glint}}),
+    [behaviours, tune.radius, tune.meniscus, tune.sloshMax, tune.sloshCalm, tune.glint],
+  );
   const chosen = material === 'gooey' ? goo : MATERIALS[material];
   const {caption, days} = PERIODS[period];
   return (
@@ -109,5 +122,6 @@ export function App() {
     return () => removeEventListener('hashchange', on);
   }, []);
   if (hash === '#bench') return <Bench />;
+  if (hash === '#film') return <main className="dc page film-page"><h1>Gooey filmstrip</h1><Filmstrip material={gooey()} /></main>;
   return hash === '#kit' ? <KitSpecimen /> : <ChartPage />;
 }

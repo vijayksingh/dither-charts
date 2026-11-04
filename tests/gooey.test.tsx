@@ -13,36 +13,42 @@ const days = [
 const chart = (material = gooey(), extra = {}) =>
   renderToStaticMarkup(<BarChart data={days} x="day" y="lessons" title="Lessons" material={material} palette="iris" {...extra} />);
 
-test('bars are jelly: one goo silhouette painted inward, a deep rim, a body, a core glowing toward the light', () => {
+/** The liquid body paths: start at a bottom corner, end closed. */
+const bodies = (html: string) => [...html.matchAll(/<path d="(M[^"]+Z)" fill="url\(#[^"]+-liquid-(face|signal|lift\d+)\)"/g)].map((m) => m[1]);
+
+test('each column is a liquid level: a square-shouldered body, no round head', () => {
   const html = chart();
-  assert.match(html, /<feGaussianBlur in="SourceGraphic" stdDeviation="6"/);
-  assert.match(html, /0 0 0 18 -7/);
-  assert.match(html, /<feMorphology in="goo" operator="erode" radius="4"/);
-  assert.match(html, new RegExp(`<feFlood flood-color="${palettes.iris[3]}" flood-opacity="0.8"`), 'the core glows in the light stop');
-  assert.match(html, new RegExp(`<feFlood flood-color="${palettes.iris[1]}"`), 'the rim is the shadow stop');
-  assert.match(html, /<g style="filter:drop-shadow[^"]*" opacity="0.92"/, 'slightly translucent');
+  assert.equal(bodies(html).length, 3);
+  assert.ok(!/<rect[^>]*rx="1[0-9]"/.test(html), 'no pill-shaped bars');
+  // Only the two small foot corners are arcs; the top is a surface line.
+  for (const d of bodies(html)) assert.equal(d.match(/A/g)?.length, 2);
+});
+
+test('the surface meets the walls exactly at the value and only dips between them', () => {
+  for (const d of bodies(chart())) {
+    const ys = [...d.matchAll(/L([\d.]+) ([\d.]+)/g)].map((m) => Number(m[2]));
+    const surface = ys.slice(0, 11); // the eleven surface points, wall to wall
+    const wall = surface[0];
+    assert.equal(surface[10], wall, 'both walls at the same level');
+    assert.ok(surface.every((y) => y >= wall - 1e-9), 'never above the value');
+  }
+});
+
+test('the liquid is lit from above: light under the surface, deepening to the base', () => {
+  const html = chart();
+  assert.match(html, new RegExp(`<stop offset="0" stop-color="${palettes.iris[3]}"></stop><stop offset="0.3" stop-color="${palettes.iris[2]}"></stop><stop offset="1" stop-color="${palettes.iris[1]}">`));
 });
 
 test('no value line is drawn on top of the liquid', () => {
   assert.ok(!chart().includes('data-dc-value-edge'));
 });
 
-test('at rest the bars stand apart: no pool, feet flat on the baseline', () => {
-  const html = chart();
-  assert.ok(!/<rect key="pool"|width="[3-9]\d\d[^"]*" height="\d+(\.\d+)?" rx=/.test(html));
-  assert.match(html, /<clipPath id="[^"]+-goo-floor">/);
-});
-
-test('a selected bar is the signal palette, in its own goo, with no face underneath', () => {
+test('a selected column holds the signal liquid', () => {
   const html = chart(gooey(), {defaultSelected: 2});
-  assert.match(html, /filter="url\(#[^)]+-goo-signal\)"/);
+  assert.match(html, /fill="url\(#[^"]+-liquid-signal\)"/);
   assert.ok(html.includes(palettes.moss[2]), 'iris selects in moss');
-  const face = html.split('-goo-face)">')[1].split('</g>')[0];
-  assert.equal(face.match(/<rect /g)?.length, 4, 'two bars × body and head; the selected bar is not in the face');
 });
 
-test('under reduced motion there is no filter; the liquid is plain shapes', () => {
-  const html = chart(gooey(), {motion: 'reduced'});
-  assert.ok(!html.includes('<filter'));
-  assert.match(html, /-goo-face|<rect/);
+test('at rest nothing uses the goo filter', () => {
+  assert.ok(!chart().includes('<filter'));
 });

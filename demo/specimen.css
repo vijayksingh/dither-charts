@@ -213,3 +213,27 @@ button[aria-pressed='true'] {
   color: var(--page-ground);
   background: var(--page-ink);
 }
+
+/* Filmstrip review page (#film) */
+.film-page {
+  max-width: none;
+}
+.film-row {
+  margin: 0 0 24px;
+}
+.film-row figcaption {
+  font: 12px var(--dc-font-num);
+  color: var(--dc-label);
+  margin-bottom: 8px;
+}
+.film-frames {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.film-frame {
+  display: grid;
+  justify-items: center;
+  font-size: 10px;
+  color: var(--dc-label);
+}

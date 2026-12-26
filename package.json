@@ -1,12 +1,16 @@
 {
   "name": "@unlocalhosted/dither-charts",
-  "version": "0.0.0",
-  "private": true,
-  "description": "Dithered SVG charts for React",
+  "version": "0.1.0",
+  "description": "Dithered SVG charts for React: forecast, bar, line and calendar, in four materials",
   "type": "module",
   "license": "MIT",
   "sideEffects": [
     "*.css"
+  ],
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
   ],
   "main": "./dist/index.js",
   "module": "./dist/index.js",
@@ -28,6 +32,10 @@
   "peerDependencies": {
     "react": ">=18"
   },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
   "devDependencies": {
     "@size-limit/preset-small-lib": "14.3.0",
     "@types/node": "^22.0.0",
@@ -42,5 +50,23 @@
     "tsx": "^4.0.0",
     "typescript": "^5.8.0",
     "vite": "^6.0.0"
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/vijayksingh/dither-charts.git"
+  },
+  "bugs": {
+    "url": "https://github.com/vijayksingh/dither-charts/issues"
+  },
+  "homepage": "https://dithered.dev/charts",
+  "keywords": [
+    "charts",
+    "react",
+    "svg",
+    "dither",
+    "forecast",
+    "heatmap",
+    "data-visualization",
+    "typescript"
+  ]
 }

@@ -1,3 +1,99 @@
 # Dither Charts
 
-Dithered SVG charts for React. Work in progress.
+Dithered SVG charts for React: forecast, bar, line and calendar. Each one comes in four materials: dither, pixel, gooey and solid.
+
+See them all at [dithered.dev/charts](https://dithered.dev/charts).
+
+## Install
+
+```sh
+npm install @unlocalhosted/dither-charts
+```
+
+React 18 or later is the only peer dependency.
+
+## Use
+
+```tsx
+import { ForecastChart } from '@unlocalhosted/dither-charts';
+import '@unlocalhosted/dither-charts/styles.css';
+
+const days = [
+  { date: '2026-10-12', gb: 186 },
+  { date: '2026-10-13', gb: 190 },
+  // one entry per day
+];
+
+<ForecastChart data={days} x="date" y="gb" unit="GB" title="Storage used" defaultLimit={500} />
+```
+
+The charts use hooks and browser events. In Next.js, import them from a file that starts with `'use client'`.
+
+## Charts
+
+| Component | Data | What it draws |
+| --- | --- | --- |
+| `ForecastChart` | One value per day, in order, with no gaps | Known days, then a cloud of dust that is dense where a value is likely |
+| `BarChart` | One value per label | One bar for each value |
+| `LineChart` | One value per label | One series, with the area under it filled |
+| `CalendarChart` | One value per date | One tile per day, with weeks as columns |
+
+Every chart takes `data`, `x` and `y` (the keys to read), `title`, `unit`, `material`, `palette` and `motion`. The type declarations describe the rest.
+
+Bar and line charts print every label. Pass `tickLabel` to shorten long ones, such as `tickLabel={(day) => day.label[0]}`. The full label still shows when you read a value.
+
+### Forecast
+
+The forecast is a random walk with drift. It learns the average daily change from the last 28 known days, with weekdays and weekends apart. The dust follows the forecast's middle and spread on every day. Its curls are drawn, not simulated.
+
+- Drag the day back, or pass `from`, to forecast from an earlier day. A thin line shows what happened next.
+- Drag the limit, or pass `limit` and `onLimitChange`, to see when the value may reach it. Leave the limit out for a forecast without one.
+- `horizon` sets how many days to forecast. The default is 75.
+
+The limit is one that values rise towards. It works best with at least two weeks of days.
+
+## Materials
+
+Dither is the default. Import a material for one kind of chart, so the others stay out of your bundle.
+
+```tsx
+import { BarChart, pixelBars } from '@unlocalhosted/dither-charts';
+
+const material = pixelBars(); // outside the component
+
+<BarChart data={weeks} x="label" y="lessons" title="Lessons" material={material} palette="ember" />
+```
+
+| Material | Bars | Line and forecast | Calendar |
+| --- | --- | --- | --- |
+| Dither | `ditherBars` | `ditherLine` | `ditherCalendar` |
+| Pixel | `pixelBars()` | `pixelLine()` | `pixelCalendar()` |
+| Gooey | `gooeyBars()` | `gooeyLine()` | `gooeyCalendar()` |
+| Solid | `solidBars` | `solidLine` | `solidCalendar` |
+
+Palettes: `tide` (the default), `ember`, `moss`, `iris`, `ash`, `mission`, `arcana`, `midnight`, `noir`, `pocket`, `riso`, `phosphor` and `websafe`.
+
+## Styling
+
+Charts take their text colour from the page. Set these on any element around a chart:
+
+| Property | Use |
+| --- | --- |
+| `--page-ground` | The background behind the chart, used around markers and labels |
+| `--page-ink` | The text colour, used for the forecast's day tab |
+| `--dc-font-display` | A typeface for the large number |
+
+## Keyboard and motion
+
+Each plot is one tab stop. Arrow keys move between values, Home and End jump to the first and last, and Enter selects. In a forecast, Enter moves the forecast to that day, and the day and limit are sliders with their own arrow keys.
+
+Charts follow the visitor's reduced-motion setting. Pass `motion="reduced"` or `motion="full"` to override it.
+
+## Develop
+
+```sh
+npm ci
+npm run dev
+```
+
+MIT licensed.

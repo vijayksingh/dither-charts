@@ -32,7 +32,7 @@
 
 ## Open gaps
 
-- The library isn't on npm, so visitors to the Charts page can read the code but can't install it.
+- Bar and line charts print every label, so long ones overlap unless `tickLabel` shortens them. The chart should drop the labels that don't fit.
 - `ForecastChart` has no test.
 - The forecast expects one value per day with no gaps, and a limit that is approached from below.
 - Reduced motion is written but hasn't been watched.

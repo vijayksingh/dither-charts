@@ -1,4 +1,4 @@
-import {useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode} from 'react';
+import {useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode} from 'react';
 import {useCursor} from '../behaviour/cursor';
 import {Frame, YGrid} from '../chrome/Frame';
 import {currentTick, onFrame} from '../clock';
@@ -6,7 +6,7 @@ import {addDays, dayMonth, dayMonthLong, dayOf, monthName} from '../dates';
 import {DUST, paintDust, rgbOf} from '../dust';
 import {MotionModeContext, useMotionMode, type MotionMode} from '../engine/motion-mode';
 import {useTravel} from '../engine/travel';
-import {chanceAt, firstDayAt, forecastFrom, lerpAt, MIN_HISTORY, Z80, type Forecast} from '../forecast';
+import {chanceAt, firstDayBy, forecastFrom, lerpAt, MIN_HISTORY, Z80, type Forecast} from '../forecast';
 import {ditherLine} from '../material/dither';
 import {defsPrefix, useMissingDefs} from '../material/defs';
 import {usePaint} from '../material/paint';
@@ -77,8 +77,20 @@ export interface ForecastChartProps<T> {
 export function ForecastChart<T>(props: ForecastChartProps<T>) {
   return (
     <MotionModeContext.Provider value={props.motion ?? 'auto'}>
-      <ForecastPlot {...props} />
+      {props.data.length < 2 ? <TooFewDays {...props} /> : <ForecastPlot {...props} />}
     </MotionModeContext.Provider>
+  );
+}
+
+/** One day has no change to learn from, so there is nothing to forecast or draw. */
+function TooFewDays<T>({data, y, title, unit = '', height = 280, material = ditherLine}: ForecastChartProps<T>) {
+  const value = data.length ? Number(data[0][y]) : 0;
+  return (
+    <Frame title={title} material={material.name} kind="forecast" readout={{value, digits: String(Math.round(value)).length, label: unit}} plotProps={{}} keys="" live="">
+      <p className="forecast-empty" style={{height}}>
+        A forecast needs at least two days.
+      </p>
+    </Frame>
   );
 }
 
@@ -131,18 +143,23 @@ function ForecastPlot<T>({data, x, y, title, unit = '', horizon = 75, limit: lim
   const plotHeight = Math.max(8, Math.round(height / 8)) * 8;
   const base = headroom + plotHeight;
   // The scale holds still while either slider moves: it is set by the data and the limit the chart opened with.
-  const openLimit = useRef(limitProp ?? defaultLimit).current;
+  const [openLimit, setOpenLimit] = useState(limitProp ?? defaultLimit);
   const scale = useMemo(() => {
     const f = forecast(last);
-    return linearScale([0, Math.max(...values, f.mean[end] + Z80 * f.sd[end], (openLimit ?? 0) * 1.3, 1)], [base, headroom], {count: 4});
+    return linearScale([0, Math.max(...values, f.mean[end] + Z80 * f.sd[end], (openLimit ?? 0) * 1.3)], [base, headroom], {count: 4});
   }, [forecast, values, last, end, openLimit, base, headroom]);
   const top = scale.domain[1];
+  // An app may raise a controlled limit past the scale: make room for it.
+  if (limitProp !== undefined && limitProp > top * MAX_LIMIT * 1.001) setOpenLimit(limitProp);
   const limitStep = (scale.ticks[1] - scale.ticks[0]) / 20;
+  const decimals = Math.max(0, -Math.floor(Math.log10(limitStep) + 1e-9));
 
   /* ── The two controls ─────────────────────────────────── */
   const [ownFrom, setOwnFrom] = useState<number | null>(defaultFrom ?? null);
   const day = clamp(Math.round(fromProp ?? ownFrom ?? last), first, last);
+  const dayMoves = (fromProp === undefined || !!onFromChange) && first < last;
   const setDay = (next: number) => {
+    if (!dayMoves) return;
     const d = clamp(Math.round(next), first, last);
     if (d === day) return;
     if (fromProp === undefined) setOwnFrom(d === last ? null : d);
@@ -304,27 +321,32 @@ function ForecastPlot<T>({data, x, y, title, unit = '', horizon = 75, limit: lim
   });
 
   /* ── Words ────────────────────────────────────────────── */
-  const say = (v: number) => `${Number(v.toPrecision(3)).toLocaleString('en-GB')}${unit && ` ${unit}`}`;
-  const span = (lo: number, hi: number) => `${Number(Math.max(0, lo).toPrecision(3)).toLocaleString('en-GB')}–${say(hi)}`;
+  const named = (text: string) => `${text}${unit && ` ${unit}`}`;
+  // A known value or a limit is exact; a guess is rounded to what it can claim.
+  const say = (v: number) => named(v.toLocaleString('en-GB', {maximumFractionDigits: decimals}));
+  const guess = (v: number) => Number(Math.max(0, v).toPrecision(3)).toLocaleString('en-GB');
+  const span = (lo: number, hi: number) => named(`${guess(lo)}–${guess(hi)}`);
   const date = (i: number) => addDays(start, i);
   const f = forecast(day);
   const rangeOf = (i: number) => [f.mean[i] - Z80 * f.sd[i], f.mean[i] + Z80 * f.sd[i]] as const;
   let answer: string;
   let detail: string;
   if (limit === undefined) {
-    answer = `Around ${say(f.mean[end])} by ${dayMonthLong.format(date(end))}`;
+    answer = `Around ${named(guess(f.mean[end]))} by ${dayMonthLong.format(date(end))}`;
     detail = `Most likely ${span(...rangeOf(end))}`;
   } else if (values[day] >= limit) {
     answer = `Already at ${say(limit)}`;
     detail = `${say(values[day])} on ${dayMonth.format(date(day))}`;
   } else {
-    const [early, mid, late] = [0.1, 0.5, 0.9].map((p) => firstDayAt(f, day, limit, p));
+    const [early, mid, late] = [0.1, 0.5, 0.9].map((p) => firstDayBy(f, day, limit, p));
     answer = mid ? `Reaches ${say(limit)} around ${dayMonthLong.format(date(mid))}` : `Probably under ${say(limit)} until ${dayMonthLong.format(date(end))}`;
-    detail = early
-      ? late
+    detail = !early
+      ? 'Less than a 1 in 10 chance'
+      : !mid
+        ? `A 1 in 10 chance by ${dayMonth.format(date(early))}`
+        : late
         ? `Most likely between ${dayMonth.format(date(early))} and ${dayMonth.format(date(late))}`
-        : `Could be as early as ${dayMonth.format(date(early))}, or after ${dayMonth.format(date(end))}`
-      : 'Less than a 1 in 10 chance';
+        : `Could be as early as ${dayMonth.format(date(early))}, or after ${dayMonth.format(date(end))}`;
   }
   const chance = (i: number) => {
     const p = Math.round(chanceAt(f, i, limit!) * 100);
@@ -332,9 +354,9 @@ function ForecastPlot<T>({data, x, y, title, unit = '', horizon = 75, limit: lim
   };
   const reading = (i: number): string[] => {
     if (i <= day) return [dayMonth.format(date(i)), say(values[i])];
-    const guess = [dayMonth.format(date(i)), span(...rangeOf(i))];
-    if (i <= last) return [...guess, `it was ${say(values[i])}`];
-    return limit === undefined ? guess : [...guess, chance(i)];
+    const range = [dayMonth.format(date(i)), span(...rangeOf(i))];
+    if (i <= last) return [...range, `it was ${say(values[i])}`];
+    return limit === undefined ? range : [...range, chance(i)];
   };
 
   /* ── Input ────────────────────────────────────────────── */
@@ -348,6 +370,13 @@ function ForecastPlot<T>({data, x, y, title, unit = '', horizon = 75, limit: lim
     const i = Math.round(indexAt(lx));
     const next = i >= 0 && i <= end && ly >= 0 && ly <= base ? i : null;
     if (next !== active) point(next);
+  };
+  // A mouse has already pointed at the day it clicks. A tap points here, so it reads; the tab moves the forecast.
+  const press = (e: MouseEvent<SVGSVGElement>) => {
+    const i = Math.round(indexAt(e.clientX - box.current!.getBoundingClientRect().left));
+    if (i < 0 || i > end) return;
+    if ((e.nativeEvent as globalThis.PointerEvent).pointerType === 'touch') point(i);
+    else setDay(i);
   };
   const slider = (which: 'day' | 'limit', move: (x_: number, y_: number) => void, keys: Record<string, (n: number) => void>) => ({
     role: 'slider' as const,
@@ -394,7 +423,7 @@ function ForecastPlot<T>({data, x, y, title, unit = '', horizon = 75, limit: lim
     const lines = reading(active);
     const flip = hx > width - LAYOUT.hudWidth;
     const wide = Math.max(...lines.map((l) => l.length)) * 6.7 + 16;
-    const tx = flip ? hx - 12 : hx + 12;
+    const bx = clamp(flip ? hx - 4 - wide : hx + 4, 0, Math.max(0, width - wide));
     const ty = clamp((active <= day ? vy : yHi) - 14, headroom + 14, base - lines.length * 14);
     hud = (
       <g pointerEvents="none" data-dc-marker>
@@ -406,9 +435,9 @@ function ForecastPlot<T>({data, x, y, title, unit = '', horizon = 75, limit: lim
           </>
         )}
         {/* Words get a plain ground: dust and text never share a pixel. */}
-        <rect x={flip ? tx - wide + 8 : tx - 8} y={ty - 15} width={wide} height={lines.length * 14 + 10} rx={3} fill="var(--page-ground, Canvas)" />
+        <rect x={bx} y={ty - 15} width={wide} height={lines.length * 14 + 10} rx={3} fill="var(--page-ground, Canvas)" />
         {lines.map((l, k) => (
-          <text key={k} x={tx} y={ty + k * 14} textAnchor={flip ? 'end' : 'start'} className={k === 1 ? 'forecast-value' : 'forecast-note'}>
+          <text key={k} x={flip ? bx + wide - 8 : bx + 8} y={ty + k * 14} textAnchor={flip ? 'end' : 'start'} className={k === 1 ? 'forecast-value' : 'forecast-note'}>
             {l}
           </text>
         ))}
@@ -428,14 +457,14 @@ function ForecastPlot<T>({data, x, y, title, unit = '', horizon = 75, limit: lim
       }
       material={material.name}
       kind="forecast"
-      readout={{value: Math.round(values[shownDay] ?? 0), digits: String(Math.round(top)).length, label: `${unit} on ${dayMonth.format(date(shownDay))}`.trim()}}
+      readout={{value: values[shownDay], digits: String(Math.floor(top)).length + decimals, decimals, label: `${unit} on ${dayMonth.format(date(shownDay))}`.trim()}}
       plotProps={plotProps}
-      keys="Use arrow keys to read any day, Enter to forecast from it."
+      keys={dayMoves ? 'Use arrow keys to read any day, Enter to forecast from it.' : 'Use arrow keys to read any day.'}
       live={active !== null ? reading(active).join(', ') : `${answer}. ${detail}.`}
     >
       <div ref={box} className="forecast-plot" style={{height: base + foot}} onPointerMove={read}>
         <canvas ref={canvas} width={cols} height={rows} aria-hidden style={{left: axisWidth, top: headroom, width: cols * grain, height: rows * grain}} />
-        <svg width={width} height={base + foot} shapeRendering="crispEdges" aria-hidden onClick={() => active !== null && setDay(active)}>
+        <svg width={width} height={base + foot} shapeRendering="crispEdges" aria-hidden onClick={press}>
           {ownDefs}
           <YGrid scale={scale} x={axisWidth} width={plotWidth} />
           {dates.map((d) => (
@@ -462,7 +491,7 @@ function ForecastPlot<T>({data, x, y, title, unit = '', horizon = 75, limit: lim
         {limit !== undefined && (
           <div
             className="forecast-limit"
-            style={{left: axisWidth, width: plotWidth, top: scale(shown.limit), color: signal.light}}
+            style={{left: axisWidth, width: plotWidth, top: scale(shown.limit), color: `color-mix(in oklab, ${signal.light} 60%, var(--page-ink, CanvasText))`}}
             {...(limitMoves && {
               ...slider('limit', (_, ly) => setLimit(((base - ly) / plotHeight) * top), {
                 ArrowUp: (n) => setLimit(limit + n * limitStep),
@@ -488,19 +517,21 @@ function ForecastPlot<T>({data, x, y, title, unit = '', horizon = 75, limit: lim
         <div
           className="forecast-day"
           style={{left: tip}}
-          {...slider('day', (lx) => setDay(indexAt(lx)), {
-            ArrowLeft: (n) => setDay(day - n),
-            ArrowDown: (n) => setDay(day - n),
-            ArrowRight: (n) => setDay(day + n),
-            ArrowUp: (n) => setDay(day + n),
-            Home: () => setDay(first),
-            End: () => setDay(last),
+          {...(dayMoves && {
+            ...slider('day', (lx) => setDay(indexAt(lx)), {
+              ArrowLeft: (n) => setDay(day - n),
+              ArrowDown: (n) => setDay(day - n),
+              ArrowRight: (n) => setDay(day + n),
+              ArrowUp: (n) => setDay(day + n),
+              Home: () => setDay(first),
+              End: () => setDay(last),
+            }),
+            'aria-label': `${title}: forecast from`,
+            'aria-valuemin': first,
+            'aria-valuemax': last,
+            'aria-valuenow': day,
+            'aria-valuetext': dayMonthLong.format(date(day)),
           })}
-          aria-label={`${title}: forecast from`}
-          aria-valuemin={first}
-          aria-valuemax={last}
-          aria-valuenow={day}
-          aria-valuetext={dayMonthLong.format(date(day))}
         >
           <span className="forecast-tag">{dayMonth.format(date(day))}</span>
         </div>

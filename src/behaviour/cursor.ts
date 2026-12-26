@@ -1,4 +1,4 @@
-import {useEffect, useRef, useState, type KeyboardEvent} from 'react';
+import {useEffect, useRef, useState, type FocusEvent, type KeyboardEvent} from 'react';
 
 /**
  * Shared chart behaviour: which datum the pointer or keyboard is on, and
@@ -65,7 +65,10 @@ export function useCursor<T>({data, selected: selectedProp, defaultSelected = nu
     tabIndex: 0,
     role: 'group' as const,
     onKeyDown,
-    onFocus: () => setFocused(true),
+    // Only the plot's own focus: a slider inside it has keys of its own.
+    onFocus: (e: FocusEvent) => {
+      if (e.target === e.currentTarget) setFocused(true);
+    },
     onBlur: () => {
       setFocused(false);
       point(null);

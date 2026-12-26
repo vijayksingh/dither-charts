@@ -11,7 +11,7 @@ export interface FrameProps {
   caption?: ReactNode;
   material: string;
   kind: string;
-  readout: {value: number; digits: number; label: string};
+  readout: {value: number; digits: number; decimals?: number; label: string};
   plotProps: HTMLAttributes<HTMLDivElement>;
   /** How the keys work, appended to the plot's label. */
   keys: string;
@@ -28,7 +28,7 @@ export function Frame({title, caption, material, kind, readout, plotProps, keys,
           {caption && <p className="bar-caption">{caption}</p>}
         </div>
         <div className="bar-readout">
-          <TickNumber className="bar-value" value={readout.value} digits={readout.digits} />
+          <TickNumber className="bar-value" value={readout.value} digits={readout.digits} decimals={readout.decimals} />
           <span className="bar-readout-label">{readout.label}</span>
         </div>
       </header>

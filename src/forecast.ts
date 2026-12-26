@@ -50,19 +50,41 @@ export function forecastFrom(values: readonly number[], day: number, end: number
   return {mean, sd};
 }
 
-/** The normal distribution's cumulative chance (Abramowitz & Stegun 26.2.17). */
+/** A normal's upper tail at z >= 0, without its exp(-z²/2) factor (Abramowitz & Stegun 26.2.17). */
+function tail(z: number) {
+  const t = 1 / (1 + 0.2316419 * z);
+  return 0.3989423 * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
+}
+
 function cdf(z: number) {
-  const t = 1 / (1 + 0.2316419 * Math.abs(z));
-  const p = 0.3989423 * Math.exp((-z * z) / 2) * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
+  const p = Math.exp((-z * z) / 2) * tail(Math.abs(z));
   return z > 0 ? 1 - p : p;
 }
 
-/** The chance that day `i` is at `limit` or past it. */
+/** The chance that day `i` itself is at `limit` or past it. */
 export const chanceAt = (f: Forecast, i: number, limit: number) => (f.sd[i] ? 1 - cdf((limit - f.mean[i]) / f.sd[i]) : +(f.mean[i] >= limit));
 
-/** The first day after `day` with at least a `p` chance of being at `limit`; null within the horizon. */
-export function firstDayAt(f: Forecast, day: number, limit: number, p: number) {
-  for (let i = day + 1; i < f.mean.length; i++) if (chanceAt(f, i, limit) >= p) return i;
+/**
+ * The chance of having reached `limit` on any day up to `i`: higher than
+ * `chanceAt`, because a value can touch the limit and fall back. It is the
+ * reflection formula for a random walk with drift, taking the forecast's own
+ * spread on day `i` as the walk's.
+ */
+export function chanceBy(f: Forecast, day: number, i: number, limit: number) {
+  const gap = limit - f.mean[day];
+  if (gap <= 0) return 1;
+  const s = f.sd[i];
+  const move = f.mean[i] - f.mean[day];
+  if (!s) return +(move >= gap);
+  // Paths that touched the limit and came back under it. Written so that no exponent can overflow.
+  const z = (gap + move) / s;
+  const back = z >= 0 ? Math.exp(-((gap - move) ** 2) / (2 * s * s)) * tail(z) : Math.exp((2 * move * gap) / (s * s)) * cdf(-z);
+  return Math.min(1, chanceAt(f, i, limit) + back);
+}
+
+/** The first day after `day` by which `limit` has been reached with at least a `p` chance; null within the horizon. */
+export function firstDayBy(f: Forecast, day: number, limit: number, p: number) {
+  for (let i = day + 1; i < f.mean.length; i++) if (chanceBy(f, day, i, limit) >= p) return i;
   return null;
 }
 

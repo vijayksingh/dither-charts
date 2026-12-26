@@ -1,5 +1,6 @@
 import {useRef, useState, type CSSProperties} from 'react';
-import {prefersReducedMotion, useTicks} from './clock';
+import {useTicks} from './clock';
+import {useMotionMode} from './engine/motion-mode';
 
 /* ─────────────────────────────────────────────────────────
  * TICK NUMBER STORYBOARD (Time layer, handheld score counter)
@@ -73,12 +74,13 @@ export function tickFrame(from: number, to: number, tick: number, {digits = 1, d
 
 /** Steps a readout on the shared clock whenever `value` changes; a cut under reduced motion. */
 export function useTickNumber(value: number, options: TickNumberOptions = {}): TickFrame {
+  const reduced = useMotionMode() === 'reduced';
   const run = useRef({from: value, to: value, tick: 0});
   const [, render] = useState(0);
   if (run.current.to !== value) {
     const shown = tickFrame(run.current.from, run.current.to, run.current.tick, options);
     const current = Number(shown.chars.join('').replace('−', '-'));
-    run.current = {from: prefersReducedMotion() ? value : current, to: value, tick: 0};
+    run.current = {from: reduced ? value : current, to: value, tick: 0};
   }
   const frame = tickFrame(run.current.from, run.current.to, run.current.tick, options);
   useTicks(!frame.done, () => {

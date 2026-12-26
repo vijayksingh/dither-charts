@@ -151,6 +151,10 @@
   bottom: 0;
   width: 44px;
   margin-left: -22px;
+  pointer-events: none;
+}
+.forecast-day[role='slider'] {
+  pointer-events: auto;
   cursor: ew-resize;
   touch-action: pan-y;
 }
@@ -160,8 +164,7 @@
   left: 50%;
   top: 8px;
   bottom: 28px;
-  width: 1px;
-  background: currentColor;
+  border-left: 1px solid currentColor;
   opacity: 0.55;
 }
 .forecast-limit {
@@ -173,8 +176,7 @@
   content: '';
   position: absolute;
   inset: 50% 0 auto;
-  height: 1px;
-  background: currentColor;
+  border-top: 1px solid currentColor;
 }
 .forecast-limit[role='slider'] {
   pointer-events: auto;
@@ -209,6 +211,23 @@
 }
 .forecast-limit:focus-visible > .forecast-tag {
   outline-color: var(--page-ink, CanvasText);
+}
+/* A slot for the chart's height, with one line in it. */
+.forecast-empty {
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: var(--dc-label);
+  font-size: 13px;
+}
+/* M-8: the dust drops out, and the range is read from the words and the reading. */
+@media (forced-colors: active) {
+  .forecast-plot canvas {
+    display: none;
+  }
+  .forecast-tag {
+    outline: 1px solid CanvasText;
+  }
 }
 @media (max-width: 600px) {
   .forecast-answer {

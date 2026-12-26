@@ -35,7 +35,7 @@ export {CalendarChart} from './charts/CalendarChart';
 export type {CalendarChartProps} from './charts/CalendarChart';
 export {ForecastChart} from './charts/ForecastChart';
 export type {ForecastChartProps} from './charts/ForecastChart';
-export {forecastFrom, chanceAt, firstDayAt} from './forecast';
+export {forecastFrom, chanceAt, chanceBy, firstDayBy} from './forecast';
 export type {Forecast} from './forecast';
 export {useCursor} from './behaviour/cursor';
 export {usePaint} from './material/paint';

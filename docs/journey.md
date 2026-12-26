@@ -26,7 +26,7 @@
 - **What we chose:** `ForecastChart` paints the known days with whichever material is picked, and draws the dust on that material's own grid. Pixel gets 8px dust. The day and the limit are sliders that work with a pointer or the keyboard. The shared styles moved into the library.
 - **The site:** a Charts page shows all four charts in four materials and six palettes. The package isn't on npm, so a script copies the source into the site's repository and records the commit it came from.
 - **What looking caught:** after a theme switch the dust kept the old theme's tones, because a canvas holds painted colours. It repaints now.
-- **The proof:** both sliders dragged with a mouse, the keyboard reading checked, all four materials photographed, plus the light theme and a 390px screen.
+- **The proof:** both sliders dragged with a mouse, the keyboard reading checked, all four materials photographed, plus the light theme and a 390px screen. Both projects type-checked and built without errors in the 16:00 batch, and the built page was opened in the browser. No tests were run.
 - **What the review caught:** neon read the code cold and found ten problems. The worst was in the maths: "reaches 500 GB around" used the chance of being over the limit on one day, which is lower than the chance of having reached it by that day. It also found a crash on empty data, small numbers flattened by the scale, and labels running off a phone's edge.
 - **Media hook:** the Charts page with the material switched while the forecast is dragged back.
 

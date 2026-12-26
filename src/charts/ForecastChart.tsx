@@ -221,6 +221,19 @@ function ForecastPlot<T>({data, x, y, title, unit = '', horizon = 75, limit: lim
     return stop;
   }, [day, limit, end, top, cols, reduced, shown]);
 
+  // The canvas holds painted colours, not CSS ones, so a theme switch has to repaint it.
+  useEffect(() => {
+    if (typeof MutationObserver === 'undefined' || typeof matchMedia !== 'function') return;
+    const watch = new MutationObserver(redraw);
+    for (const el of [document.documentElement, document.body]) watch.observe(el, {attributes: true, attributeFilter: ['class', 'style', 'data-theme']});
+    const scheme = matchMedia('(prefers-color-scheme: dark)');
+    scheme.addEventListener('change', redraw);
+    return () => {
+      watch.disconnect();
+      scheme.removeEventListener('change', redraw);
+    };
+  }, []);
+
   /* ── Known: the material's own area, ending at the day ─── */
   const targets = values.map((v) => scale(v));
   const ys = useTravel(targets, {config: material.motion.travel, enter: base, rising: (a, b) => b < a});

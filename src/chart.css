@@ -43,6 +43,7 @@
   font: 11px/1 var(--dc-font-num);
   color: var(--dc-label);
   min-height: 1em;
+  white-space: nowrap;
 }
 .bar-plot {
   outline: none;

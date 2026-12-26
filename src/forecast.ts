@@ -68,18 +68,21 @@ export const chanceAt = (f: Forecast, i: number, limit: number) => (f.sd[i] ? 1 
  * The chance of having reached `limit` on any day up to `i`: higher than
  * `chanceAt`, because a value can touch the limit and fall back. It is the
  * reflection formula for a random walk with drift, taking the forecast's own
- * spread on day `i` as the walk's.
+ * spread on day `i` as the walk's. The formula watches the value all the time
+ * and these are daily readings, so the limit moves out by 0.5826 of a day's
+ * noise (Broadie, Glasserman and Kou, 1997).
  */
 export function chanceBy(f: Forecast, day: number, i: number, limit: number) {
-  const gap = limit - f.mean[day];
-  if (gap <= 0) return 1;
+  if (f.mean[day] >= limit) return 1;
+  const watched = limit + 0.5826 * f.sd[day + 1];
+  const gap = watched - f.mean[day];
   const s = f.sd[i];
   const move = f.mean[i] - f.mean[day];
-  if (!s) return +(move >= gap);
+  if (!s) return +(f.mean[i] >= limit);
   // Paths that touched the limit and came back under it. Written so that no exponent can overflow.
   const z = (gap + move) / s;
   const back = z >= 0 ? Math.exp(-((gap - move) ** 2) / (2 * s * s)) * tail(z) : Math.exp((2 * move * gap) / (s * s)) * cdf(-z);
-  return Math.min(1, chanceAt(f, i, limit) + back);
+  return Math.min(1, Math.max(chanceAt(f, i, limit), chanceAt(f, i, watched) + back));
 }
 
 /** The first day after `day` by which `limit` has been reached with at least a `p` chance; null within the horizon. */

@@ -2,6 +2,7 @@ import {useId, useMemo, useState} from 'react';
 import {useCursor} from '../behaviour/cursor';
 import {currentTick} from '../clock';
 import {Frame} from '../chrome/Frame';
+import {dayOf, monthName} from '../dates';
 import {useTravel} from '../engine/travel';
 import {MotionModeContext, useMotionMode, type MotionMode} from '../engine/motion-mode';
 import {ditherCalendar} from '../material/dither';
@@ -46,15 +47,6 @@ const WEEKDAYS = ['Mon', '', 'Wed', '', 'Fri', '', 'Sun'];
 
 const short = /* @__PURE__ */ new Intl.DateTimeFormat('en-GB', {weekday: 'short', day: 'numeric', month: 'short'});
 const long = /* @__PURE__ */ new Intl.DateTimeFormat('en-GB', {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'});
-const month = /* @__PURE__ */ new Intl.DateTimeFormat('en-GB', {month: 'short'});
-
-/** A local calendar day: 'YYYY-MM-DD' is read as that day, not as UTC midnight. */
-function dayOf(v: unknown): Date {
-  const iso = typeof v === 'string' && /^(\d{4})-(\d\d)-(\d\d)$/.exec(v);
-  if (iso) return new Date(+iso[1], +iso[2] - 1, +iso[3]);
-  const d = new Date(v as string | number | Date);
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate());
-}
 
 export interface CalendarChartProps<T> {
   data: readonly T[];
@@ -123,7 +115,7 @@ function Calendar<T>({data, x, y, title, caption, unit = '', max, material = dit
   for (let w = 0, last = -1; w < weeks; w++) {
     const monday = new Date(first.getFullYear(), first.getMonth(), first.getDate() - lead + w * DAYS);
     const mx = plot.x + w * step;
-    if (monday.getMonth() !== last && mx - (months[months.length - 1]?.x ?? -Infinity) > LAYOUT.monthGap) months.push({x: mx, label: month.format(monday)});
+    if (monday.getMonth() !== last && mx - (months[months.length - 1]?.x ?? -Infinity) > LAYOUT.monthGap) months.push({x: mx, label: monthName.format(monday)});
     last = monday.getMonth();
   }
 

@@ -112,4 +112,4 @@ export const lightOver = (sprites: ReactNode, light: ReactNode) => (
   </g>
 );
 
-export const base: MaterialBase = {motion: {travel: DATA_TRAVEL, clock: 'frame'}};
+export const base: MaterialBase = {motion: {travel: DATA_TRAVEL, clock: 'frame'}, grain: SIZE};

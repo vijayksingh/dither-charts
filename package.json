@@ -15,11 +15,12 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
-    }
+    },
+    "./styles.css": "./dist/styles.css"
   },
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 4193",
-    "build": "tsup src/index.ts --format esm --dts --external react --clean",
+    "build": "tsup src/index.ts --format esm --dts --external react --clean && cat src/tokens.css src/chart.css > dist/styles.css",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test tests/*.test.tsx tests/*.test.ts",
     "size": "size-limit"

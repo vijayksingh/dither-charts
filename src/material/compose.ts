@@ -23,6 +23,7 @@ export function compose(name: string, base: MaterialBase, painters: readonly Pai
     shapes: new Set(owner.keys()),
     defs: base.defs,
     motion: base.motion,
+    grain: base.grain,
     ...(legend && {legend}),
     init: (mark) => owner.get(mark.kind)?.init?.(mark) ?? null,
     step: (mark, state, memory, ctx) => owner.get(mark.kind)?.step?.(mark, state, memory, ctx) ?? false,

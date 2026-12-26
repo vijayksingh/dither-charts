@@ -118,81 +118,18 @@ button:focus-visible {
   color: var(--dc-rule);
 }
 
-/* ── Bar chart prototype: craftingattention's pixel material tokens ── */
+/* The display face for readouts: an app brings its own, or none. */
 @font-face {
   font-family: 'Geist Pixel Square';
   src: url('./fonts/GeistPixel-Square.woff2') format('woff2');
   font-display: swap;
 }
 :root {
-  --px-display: 'Geist Pixel Square', ui-monospace, monospace;
+  --dc-font-display: 'Geist Pixel Square', ui-monospace, monospace;
 }
 .chart-page {
-  max-width: 640px;
-  padding-top: 72px;
-}
-/* Twenty weeks of 32px columns need a little more room than a fortnight of bars. */
-.chart-page:has(.calendar-chart) {
   max-width: 720px;
-}
-.bar-chart {
-  width: fit-content;
-  max-width: 100%;
-  margin: 0 0 var(--dc-space-6);
-}
-.bar-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: 24px;
-  margin-bottom: 20px;
-}
-.bar-title {
-  font: 600 15px/1.2 ui-sans-serif, system-ui, sans-serif;
-  letter-spacing: -0.01em;
-  margin: 0 0 4px;
-}
-.bar-caption {
-  margin: 0;
-  color: var(--dc-label);
-  font: 12px/1.2 var(--dc-font-num);
-}
-.bar-readout {
-  display: grid;
-  justify-items: end;
-  gap: 4px;
-}
-.bar-value {
-  font: 400 44px/0.9 var(--px-display);
-  letter-spacing: -0.02em;
-}
-.bar-readout-label {
-  font: 11px/1 var(--dc-font-num);
-  color: var(--dc-label);
-  min-height: 1em;
-}
-.bar-plot {
-  outline: none;
-  overflow-x: auto;
-  cursor: crosshair;
-}
-.bar-plot svg {
-  display: block;
-  overflow: visible;
-}
-.bar-plot:focus-visible {
-  outline: 1px dashed currentColor;
-  outline-offset: 6px;
-}
-.bar-tick,
-.bar-day {
-  font: 10px var(--dc-font-num);
-  fill: var(--dc-label);
-  font-variant-numeric: tabular-nums;
-}
-.bar-chart [data-active] .bar-day,
-.bar-chart [data-selected] .bar-day {
-  fill: currentColor;
+  padding-top: 72px;
 }
 button:disabled {
   opacity: 0.4;
@@ -200,15 +137,6 @@ button:disabled {
   box-shadow: none;
   transform: translate(var(--dc-pitch), var(--dc-pitch));
 }
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 .switches {
   margin-bottom: var(--dc-space-3);
 }
@@ -240,12 +168,4 @@ button[aria-pressed='true'] {
   justify-items: center;
   font-size: 10px;
   color: var(--dc-label);
-}
-.line-value {
-  font: 600 11px var(--dc-font-num);
-  fill: var(--page-ink, currentColor);
-  font-variant-numeric: tabular-nums;
-  paint-order: stroke;
-  stroke: var(--page-ground, Canvas);
-  stroke-width: 3px;
 }

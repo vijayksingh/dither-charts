@@ -8,7 +8,7 @@ import type {LinearScale} from '../scales';
  */
 export interface FrameProps {
   title: string;
-  caption?: string;
+  caption?: ReactNode;
   material: string;
   kind: string;
   readout: {value: number; digits: number; label: string};

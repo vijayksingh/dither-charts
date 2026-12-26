@@ -117,6 +117,8 @@ export interface Material<M = unknown, G = unknown> {
   /** A key (less → more) for `levels` in 0..1, one SWATCH per level. Charts fall back to solid's. */
   legend?(levels: readonly number[], ctx: PaintContext): ReactNode;
   motion: MotionPersonality;
+  /** px of the material's own grid when it is coarser than the pitch, so a chart's dust and samples sit on it. */
+  grain?: number;
 }
 
 /**
@@ -140,4 +142,4 @@ export interface Painter<M = unknown, G = unknown> {
 }
 
 /** What every painter of one material shares: its defs and its motion. */
-export type MaterialBase = Pick<Material, 'defs' | 'motion'>;
+export type MaterialBase = Pick<Material, 'defs' | 'motion' | 'grain'>;

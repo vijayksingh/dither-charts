@@ -19,10 +19,21 @@
 - **What we dropped:** a sharper, curlier version that looked like tangled string.
 - **The proof:** looked at in the browser at rest, mid-drag and settled, at desktop and phone width. A frame took about 2 ms to compute on the laptop, measured before the final tuning.
 
+### The forecast joins the library, and the charts join dithered.dev (2026-12-26)
+
+- **The itch:** "add it to the charts library and show me all components and also lets bring it into the dither dev platform".
+- **The system behind it:** the library drew charts but left their type and layout styles in its demo, so no other site could use it without copying them.
+- **What we chose:** `ForecastChart` paints the known days with whichever material is picked, and draws the dust on that material's own grid. Pixel gets 8px dust. The day and the limit are sliders that work with a pointer or the keyboard. The shared styles moved into the library.
+- **The site:** a Charts page shows all four charts in four materials and six palettes. The package isn't on npm, so a script copies the source into the site's repository and records the commit it came from.
+- **What looking caught:** after a theme switch the dust kept the old theme's tones, because a canvas holds painted colours. It repaints now.
+- **The proof:** both sliders dragged with a mouse, the keyboard reading checked, all four materials photographed, plus the light theme and a 390px screen.
+- **Media hook:** the Charts page with the material switched while the forecast is dragged back.
+
 ## Open gaps
 
-- The forecast is a prototype page. It isn't in the library, and the other three materials have no version of it.
-- It has only been looked at on a dark page.
+- The library isn't on npm, so visitors to the Charts page can read the code but can't install it.
+- `ForecastChart` has no test.
+- The forecast expects one value per day with no gaps, and a limit that is approached from below.
 - Reduced motion is written but hasn't been watched.
 
 ## Shipped · 2026-W52

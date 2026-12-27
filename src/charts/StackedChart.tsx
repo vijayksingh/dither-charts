@@ -218,4 +218,4 @@ export const StackedChart = /* @__PURE__ */ forwardRef(function StackedChart<T>(
       <Stacked {...props} figureRef={ref} />
     </MotionModeContext.Provider>
   );
-}) as <T>(props: StackedChartProps<T> & RefAttributes<HTMLElement>) => ReactElement | null;
+}) as unknown as <T>(props: StackedChartProps<T> & RefAttributes<HTMLElement>) => ReactElement | null;

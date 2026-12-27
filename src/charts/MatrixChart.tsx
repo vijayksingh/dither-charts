@@ -246,4 +246,4 @@ export const MatrixChart = /* @__PURE__ */ forwardRef(function MatrixChart<T>(pr
       <Matrix {...props} figureRef={ref} />
     </MotionModeContext.Provider>
   );
-}) as <T>(props: MatrixChartProps<T> & RefAttributes<HTMLElement>) => ReactElement | null;
+}) as unknown as <T>(props: MatrixChartProps<T> & RefAttributes<HTMLElement>) => ReactElement | null;

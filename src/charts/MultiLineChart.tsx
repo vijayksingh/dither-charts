@@ -210,4 +210,4 @@ export const MultiLineChart = /* @__PURE__ */ forwardRef(function MultiLineChart
       <MultiLine {...props} figureRef={ref} />
     </MotionModeContext.Provider>
   );
-}) as <T>(props: MultiLineChartProps<T> & RefAttributes<HTMLElement>) => ReactElement | null;
+}) as unknown as <T>(props: MultiLineChartProps<T> & RefAttributes<HTMLElement>) => ReactElement | null;

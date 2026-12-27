@@ -21,4 +21,4 @@ export function amount<T>(from: Accessor<T, Amount>, datum: T, index: number): n
 export const decimalsOf = (values: readonly (number | null)[]) => Math.min(2, Math.max(0, ...values.map((v) => (String(v ?? 0).split('.')[1] ?? '').length)));
 
 /** Show every nth label, so labels `chars` long never touch when they are `step` px apart. */
-export const labelEvery = (chars: number, step: number) => Math.max(1, Math.ceil((chars * 6.1 + 8) / Math.max(1, step)));
+export const labelEvery = (chars: number, step: number) => Math.max(1, Math.ceil((chars * 6.1 + 18) / Math.max(1, step)));

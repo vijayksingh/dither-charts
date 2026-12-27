@@ -145,7 +145,7 @@ function Ranked<T>({data, x, y, title, caption, unit = '', format, locale = 'en-
   const total = known.reduce((a, r) => a + r.value!, 0);
   const decimals = decimalsOf(rows.map((r) => r.value));
   const shown = active ?? selected;
-  const fits = Math.floor(names / LAYOUT.char);
+  const fits = Math.floor(names / LAYOUT.char + 0.01);
   const floor = plot.y + plot.height;
 
   return (

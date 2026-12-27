@@ -11,12 +11,18 @@ import {lerpAt, type Forecast} from './forecast';
  *   grain   a cell is lit when the density there passes its blue-noise rank.
  *           The ranks never move, so a cell switches only when its own chance
  *           changes (M-5: the grain never swims). Error diffusion would boil.
- *   tones   neighbouring palette stops only (M-3).
+ *   weight  a guess is always lighter than what is known. Even the densest
+ *           dust leaves gaps, and its ink thins where a value is less likely
+ *           and as the days get further away.
  *   motion  only when disturbed: `stir` billows the strands and dies away, and
  *           `lag` lets far columns trail the near ones.
  * ───────────────────────────────────────────────────────── */
 export const DUST = {
   count: 30,      // strands
+  cover: 0.64,     // the most cells dust may fill: past this it reads as a solid shape
+  faint: 0.44,    // ink's strength where a value is barely likely
+  strong: 0.94,   // and where it is most likely
+  fade: 0.25,     // how much of that strength the last day loses
   ink: 0.2,       // a day's dust as a share of the plot's height: the same amount, spread over more values
   strand: 0.145,  // a strand's width, in standard deviations
   billow: 0.6,    // how far a full stir pushes the strands
@@ -114,12 +120,12 @@ export function paintDust(s: DustScene) {
   const {ranks, wisps} = grain();
   const {data, width: cols, height: rows} = s.image;
   data.fill(0);
-  const put = (c: number, r: number, [red, green, blue]: Rgb) => {
+  const put = (c: number, r: number, [red, green, blue]: Rgb, alpha: number) => {
     const k = (r * cols + c) * 4;
     data[k] = red;
     data[k + 1] = green;
     data[k + 2] = blue;
-    data[k + 3] = 255;
+    data[k + 3] = Math.round(255 * alpha);
   };
   const z = new Float32Array(wisps.length);
   const density = new Float32Array(rows);
@@ -173,12 +179,14 @@ export function paintDust(s: DustScene) {
       bottom = Math.max(bottom, r1);
     });
 
+    const near = 1 - DUST.fade * Math.min(1, Math.max(0, (day - s.day) / Math.max(1, s.end - s.day)));
     for (let r = top; r < bottom; r++) {
       const v = (1 - Math.exp(-ink * density[r])) * arrive;
       const rank = ranks[(r % TILE) * TILE + (c % TILE)];
+      if (v * DUST.cover <= rank) continue;
       const [sparse, dense] = r < s.limitRow ? s.past : s.tones;
-      if (v > 0.5) put(c, r, (v - 0.5) * 2 > rank ? dense : sparse);
-      else if (v * 2 > rank) put(c, r, sparse);
+      // The rank picks which of the lit cells take the stronger ink, so the two mix evenly.
+      put(c, r, v * v * DUST.cover > rank ? dense : sparse, (DUST.faint + (DUST.strong - DUST.faint) * v) * near);
     }
   }
 }

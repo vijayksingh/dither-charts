@@ -89,6 +89,7 @@
 - **The system behind it:** the palettes were made for a dark page. On a light one the bright ends were mixed with black text to keep them visible, so dots went purple, pale, then grey-brown.
 - **What we tried:** one ink, two inks and an overprint, for six palettes on white and black, in `demo/prototypes/inks-r1.html`. The colors are Radix Colors steps.
 - **The fix:** every palette has inks for each kind of page. The hue turns as the value rises, pink into violet or amber into red. Charts read the page's text color to know which to use. Dark pages improved too, because the tips no longer wash out to white.
+- **What came back:** "too much contrast on the right side", about the forecast. Past half density the dust filled every cell, so the guess was a solid shape and louder than the known days. It now always leaves gaps, and its ink thins where a value is less likely and further away.
 - **Media hook:** the row of six palettes on white, before and after.
 
 ## Open gaps

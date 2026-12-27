@@ -1,0 +1,113 @@
+/*
+ * The gallery's look: dithered.dev's ground, type and icon cards (its demo/style.css),
+ * so a chart is judged here on the surface it ships on. Scoped to .gallery; the bench
+ * and filmstrip pages keep specimen.css.
+ */
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;550;600&family=IBM+Plex+Mono:wght@400;500&display=swap');
+
+:root:has(.gallery) {
+  --page: #111113;
+  --surface: #19191c;
+  --surface-raised: #232327;
+  --stage: #1c1c20;
+  --line: #2d2d33;
+  --line-strong: #484850;
+  --text: #efeff1;
+  --muted: #a1a1aa;
+  --quiet: #8e8e99;
+  --focus: #bea5f5;
+}
+@media (prefers-color-scheme: light) {
+  :root:has(.gallery) {
+    --page: #faf9f7;
+    --surface: #fff;
+    --surface-raised: #f0eeeb;
+    --stage: #f5f3f0;
+    --line: #e5e1dd;
+    --line-strong: #b4aea9;
+    --text: #292728;
+    --muted: #6d686b;
+    --quiet: #716b70;
+    --focus: #6948ad;
+  }
+}
+body:has(.gallery) {
+  background: var(--page);
+  color: var(--text);
+  font-family: 'DM Sans', sans-serif;
+}
+.gallery {
+  --page-ground: var(--stage);
+  --page-ink: var(--text);
+  box-sizing: border-box;
+  max-width: 1240px;
+  margin: 47px auto 90px;
+  padding-inline: 36px;
+}
+.gallery .dc {
+  --dc-font-num: 'IBM Plex Mono', monospace;
+}
+.gallery h1 {
+  margin: 0;
+  font-size: 36px;
+  font-weight: 500;
+  letter-spacing: -1.1px;
+  line-height: 1.2;
+}
+.gallery > header p {
+  margin: 12px 0 30px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.gallery button {
+  font: inherit;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  box-shadow: none;
+  cursor: pointer;
+}
+.gallery button:hover { color: var(--text); }
+.gallery button:active { transform: none; }
+.gallery button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.gallery .bar { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 22px; }
+.gallery .segmented { display: flex; flex-wrap: wrap; gap: 1px; padding: 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.gallery .segmented button { display: flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 11px; border-radius: 8px; font-size: 12px; text-transform: capitalize; transition: color 140ms, background 160ms; }
+.gallery .segmented button[aria-pressed='true'] { color: var(--text); background: var(--surface-raised); }
+.tones { display: flex; overflow: hidden; border-radius: 3px; box-shadow: 0 0 0 1px #8882; }
+.tones i { width: 5px; height: 13px; }
+.cards { display: grid; grid-template-columns: minmax(0, 1.07fr) minmax(0, 1fr); gap: 22px; }
+.card { display: flex; flex-direction: column; min-width: 0; padding: 9px 9px 0; border: 1px solid var(--line); border-radius: 23px; background: var(--surface); transition: border-color 200ms; }
+.card[data-wide] { grid-column: 1 / -1; }
+.stage { position: relative; flex: 1; display: grid; align-items: start; padding: 34px 16px; border: 1px solid color-mix(in srgb, var(--text) 3%, transparent); border-radius: 15px; background: var(--stage); }
+.card[data-wide] .stage { padding-inline: 36px; }
+.card:last-child .stage { justify-content: center; }
+.stage > :not(.corners) { min-width: 0; margin: 0; }
+.corners { position: absolute; inset: 14px; opacity: 0; pointer-events: none; transition: opacity 250ms; }
+.corners i { position: absolute; width: 3px; height: 3px; border-radius: 1px; background: var(--line-strong); }
+.corners i:nth-child(1) { top: 0; left: 0; }
+.corners i:nth-child(2) { top: 0; right: 0; }
+.corners i:nth-child(3) { bottom: 0; left: 0; }
+.corners i:nth-child(4) { bottom: 0; right: 0; }
+.meta { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 14px 7px 16px 11px; }
+.meta h2 { margin: 0; font: 550 13px/1.5 'DM Sans', sans-serif; letter-spacing: 0; }
+.meta p { margin: 4px 0 0; color: var(--quiet); font-size: 12px; line-height: 1.6; }
+.steps { display: flex; gap: 2px; }
+.gallery .steps button { width: 36px; height: 36px; padding: 0; border-radius: 50%; }
+.gallery .steps button:hover:enabled { background: var(--surface-raised); }
+.gallery .steps button:disabled { transform: none; opacity: 0.35; }
+@media (hover: hover) {
+  .card:hover { border-color: var(--line-strong); }
+  .card:hover .corners { opacity: 1; }
+}
+/* The bars need 536px; below this width two columns would cut the last one off. */
+@media (max-width: 1239px) {
+  .cards { grid-template-columns: minmax(0, 1fr); }
+  .card:not([data-wide]) .stage { justify-content: center; }
+}
+@media (max-width: 600px) {
+  .gallery { margin-top: 30px; padding-inline: 18px; }
+  .card { padding: 6px 6px 0; border-radius: 19px; }
+  .card .stage, .card[data-wide] .stage { padding: 22px 14px; border-radius: 13px; }
+  .corners { display: none; }
+}

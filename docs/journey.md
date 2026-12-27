@@ -30,6 +30,13 @@
 - **What the review caught:** neon read the code cold and found ten problems. The worst was in the maths: "reaches 500 GB around" used the chance of being over the limit on one day, which is lower than the chance of having reached it by that day. It also found a crash on empty data, small numbers flattened by the scale, and labels running off a phone's edge.
 - **Media hook:** the Charts page with the material switched while the forecast is dragged back.
 
+### The gallery took the site's look (2026-12-27)
+
+- **The itch:** "what is this dumbass page make it carry the visual style of dithered platform so that we can integrate it there".
+- **The system behind it:** the gallery kept the retro look of the first kit specimen while the charts moved on, so charts were being judged on a surface they never ship on.
+- **The fix:** the gallery uses dithered.dev's background, type, controls and framed cards. The site's own Charts page got the same cards. The bench and filmstrip pages keep their plain look.
+- **The proof:** looked at in the browser at 1440px in dark. No tests were run.
+
 ## Open gaps
 
 - Bar and line charts print every label, so long ones overlap unless `tickLabel` shortens them. The chart should drop the labels that don't fit.

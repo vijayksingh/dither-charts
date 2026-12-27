@@ -36,7 +36,7 @@ h2 {
   letter-spacing: 0.04em;
   margin: 0 0 6px;
 }
-header p,
+.page header p,
 section > p {
   color: var(--dc-label);
   margin: 0 0 var(--dc-space-5);

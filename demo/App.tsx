@@ -1,4 +1,4 @@
-import {useEffect, useMemo, useState} from 'react';
+import {useEffect, useMemo, useState, type ReactNode} from 'react';
 import {BarChart} from '../src/charts/BarChart';
 import {LineChart} from '../src/charts/LineChart';
 import {CalendarChart} from '../src/charts/CalendarChart';
@@ -36,12 +36,27 @@ function GooeyTuner({onChange}: {onChange: (tune: GooeyTune) => void}) {
   return null;
 }
 
+/** One chart in the site's card: a stage, corner dots, and a footer that names it. */
+function Card({name, text, wide, children, actions}: {name: string; text: string; wide?: boolean; children: ReactNode; actions?: ReactNode}) {
+  return (
+    <article className="card" data-wide={wide || undefined}>
+      <div className="stage">
+        <span className="corners" aria-hidden="true"><i /><i /><i /><i /></span>
+        {children}
+      </div>
+      <div className="meta">
+        <div><h2>{name}</h2><p>{text}</p></div>
+        {actions}
+      </div>
+    </article>
+  );
+}
+
 function ChartPage() {
   const [period, setPeriod] = useState(1);
   const [material, setMaterial] = useState<keyof typeof MATERIALS>('dither');
-  const [palette, setPalette] = useState<PaletteName>('tide');
+  const [palette, setPalette] = useState<PaletteName>('iris');
   const [behaviours, setBehaviours] = useState({slosh: true, melt: true, hover: true});
-  // Live tuning for the liquid (DialKit). Values feed straight into the material.
   // Live tuning for the liquid (DialKit), mounted only while gooey is chosen.
   const [tune, setTune] = useState<GooeyTune>({radius: GOOEY.radius, meniscus: GOOEY.meniscus, sloshMax: GOOEY.slosh.max, sloshCalm: GOOEY.slosh.calm, glint: GOOEY.glint});
   // A material is an identity: rebuild it only when its options change.
@@ -53,43 +68,61 @@ function ChartPage() {
   const {caption, days} = PERIODS[period];
   return (
     <ChartDefs materials={[dither, solid]} ramps={RAMPS}>
-    <main className="dc page chart-page">
+    <main className="gallery">
       {material === 'gooey' && <GooeyTuner onChange={setTune} />}
-      <div className="actions switches" role="group" aria-label="Material">
-        {(Object.keys(MATERIALS) as (keyof typeof MATERIALS)[]).map((m) => (
-          <button key={m} aria-pressed={material === m} onClick={() => setMaterial(m)}>
-            {m}
-          </button>
-        ))}
-      </div>
-      {material === 'gooey' && (
-        <div className="actions switches" role="group" aria-label="Gooey behaviours">
-          {BEHAVIOURS.map((b) => (
-            <button key={b} aria-pressed={behaviours[b]} onClick={() => setBehaviours((o) => ({...o, [b]: !o[b]}))}>
-              {b}
+      <header>
+        <h1>Dither charts</h1>
+        <p>Every chart in the library, in each material and color.</p>
+      </header>
+      <div className="bar">
+        <div className="segmented" role="group" aria-label="Material">
+          {(Object.keys(MATERIALS) as (keyof typeof MATERIALS)[]).map((m) => (
+            <button key={m} aria-pressed={material === m} onClick={() => setMaterial(m)}>
+              {m}
             </button>
           ))}
         </div>
-      )}
-      <div className="actions switches" role="group" aria-label="Palette">
-        {SHOWN_PALETTES.map((p) => (
-          <button key={p} aria-pressed={palette === p} onClick={() => setPalette(p)}>
-            {p}
-          </button>
-        ))}
+        <div className="segmented" role="group" aria-label="Color">
+          {SHOWN_PALETTES.map((p) => (
+            <button key={p} aria-pressed={palette === p} onClick={() => setPalette(p)}>
+              <span className="tones" aria-hidden="true">{ramp(p).stops.slice(1).map((stop) => <i key={stop} style={{background: stop}} />)}</span>
+              {p}
+            </button>
+          ))}
+        </div>
+        {material === 'gooey' && (
+          <div className="segmented" role="group" aria-label="Gooey behaviours">
+            {BEHAVIOURS.map((b) => (
+              <button key={b} aria-pressed={behaviours[b]} onClick={() => setBehaviours((o) => ({...o, [b]: !o[b]}))}>
+                {b}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
-      <ForecastChart data={STORAGE} x="date" y="gb" unit="GB" title="Storage used" defaultLimit={500} material={chosen} palette={palette} />
-      <BarChart data={days} x="label" y="value" tickLabel={(d) => d.short} unit="lessons" title="Lessons completed" caption={caption} material={chosen} palette={palette} />
-      <LineChart data={days} x="label" y="value" tickLabel={(d) => d.short} unit="lessons" title="Lessons completed" caption={caption} material={chosen} palette={palette} />
-      <div className="actions">
-        <button onClick={() => setPeriod(0)} disabled={period === 0}>
-          ← Previous
-        </button>
-        <button onClick={() => setPeriod(1)} disabled={period === 1}>
-          Next →
-        </button>
+      <div className="cards">
+        <Card wide name="Forecast" text="Drag the day or the limit.">
+          <ForecastChart data={STORAGE} x="date" y="gb" unit="GB" title="Storage used" defaultLimit={500} height={320} material={chosen} palette={palette} />
+        </Card>
+        <Card
+          name="Bar"
+          text="One bar for each value."
+          actions={
+            <div className="steps">
+              <button aria-label="Previous two weeks" onClick={() => setPeriod(0)} disabled={period === 0}>←</button>
+              <button aria-label="Next two weeks" onClick={() => setPeriod(1)} disabled={period === 1}>→</button>
+            </div>
+          }
+        >
+          <BarChart data={days} x="label" y="value" tickLabel={(d) => d.short} unit="lessons" title="Lessons completed" caption={caption} material={chosen} palette={palette} />
+        </Card>
+        <Card name="Line" text="One series, with the area under it filled.">
+          <LineChart data={days} x="label" y="value" tickLabel={(d) => d.short} unit="lessons" title="Lessons completed" caption={caption} material={chosen} palette={palette} />
+        </Card>
+        <Card wide name="Calendar" text="One tile for each day, with weeks as columns.">
+          <CalendarChart data={CALENDAR} x="date" y="lessons" max={CALENDAR_MAX} unit="lessons" title="Lessons completed" caption="22 Jun – 5 Nov" material={chosen} palette={palette} />
+        </Card>
       </div>
-      <CalendarChart data={CALENDAR} x="date" y="lessons" max={CALENDAR_MAX} unit="lessons" title="Lessons completed" caption="22 Jun – 5 Nov" material={chosen} palette={palette} />
     </main>
     </ChartDefs>
   );

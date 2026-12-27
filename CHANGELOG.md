@@ -14,3 +14,11 @@ The first version has 13 SVG charts for React 18 and later.
 - Use a named palette or five colors of your own. The named ones have separate inks for light and dark pages.
 - Children replace a chart's layout, with parts such as `ChartTitle`, `ChartValue`, `ChartPlot` and `ChartReference`.
 - Arrow keys read the values, and the charts follow the visitor's reduced-motion setting.
+
+### Known problems
+
+- Stacked bars, radar and several lines start in the `iris` palette. The README says every chart starts in `tide`.
+- Give each chart a `title` or an `aria-label`. Without either, a screen reader finds no name for it.
+- `ForecastChart` has no `onActiveChange`, though the README lists it for every chart.
+- A bar chart accepts a material made for lines without a type error.
+- The next version will rename `--page-ground` and `--page-ink`, so that every CSS variable starts with `--dc-`.

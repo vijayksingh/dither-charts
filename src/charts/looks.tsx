@@ -79,6 +79,23 @@ export const inkAt = (r: Ramp, g: number) => {
   return step < 0.55 ? mix(r.rise[0], r.rise[1], (step / 0.55) * 100) : mix(r.rise[1], r.rise[2], Math.min(1, (step - 0.55) / 0.4) * 100);
 };
 
+/** One dot of a field, `g` 0 to 1 for its size and ink, in the material's own shape. A field that is not a bar is drawn dot by dot with this. */
+export function stamp(material: string, ink: string, into: {inks: Inks; melted: Inks}, cx: number, cy: number, g: number, column: number, row: number) {
+  const square = material === 'pixel';
+  const p = square ? HALFTONE.pixel : HALFTONE.pitch;
+  const r = p * (HALFTONE.from + (HALFTONE.to - HALFTONE.from) * g ** HALFTONE.curve + (material === 'gooey' ? 0.04 : 0));
+  if (square) {
+    const side = pixelSide(r, column, row);
+    into.inks.add(ink, `M${Math.round(cx - side / 2)} ${Math.round(cy - side / 2)}h${side}v${side}h${-side}z`);
+    return;
+  }
+  const dot = `M${f(cx - r)} ${f(cy)}a${f(r)} ${f(r)} 0 1 0 ${f(2 * r)} 0a${f(r)} ${f(r)} 0 1 0 ${f(-2 * r)} 0`;
+  into.inks.add(ink, dot);
+  if (material === 'gooey' && g > HALFTONE.melt) into.melted.add(ink, dot);
+}
+/** The px between a material's dots. */
+export const pitchOf = (material: string) => (material === 'pixel' ? HALFTONE.pixel : HALFTONE.pitch);
+
 /** The filter gooey's dots melt through: once per chart, measured from a row's own corner. */
 export const MeltDefs = ({id, long, across = 48}: {id: string; long: number; across?: number}) => <defs>{gooFilter(`${id}-melt`, -8, -8, long + 16, across)}</defs>;
 

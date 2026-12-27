@@ -423,3 +423,57 @@
   font: 600 11px var(--dc-font-num);
   fill: currentColor;
 }
+
+/* ── Evals: intervals, matrix and trace ───────────────── */
+[data-chart='interval'] {
+  max-width: 560px;
+}
+.dc-columns {
+  display: grid;
+  box-sizing: border-box;
+  align-items: end;
+}
+.dc-columns button {
+  justify-self: start;
+  max-width: 100%;
+  min-height: 32px;
+  padding: 0 8px 0 0;
+  border: 0;
+  background: none;
+  color: var(--dc-label);
+  font: 10px/1.2 var(--dc-font-num);
+  text-align: left;
+  cursor: pointer;
+}
+.dc-columns button span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-bottom: 1px dotted transparent;
+}
+.dc-columns button:hover span {
+  border-bottom-color: currentColor;
+}
+.dc-columns button:hover,
+.dc-columns button[aria-pressed='true'] {
+  color: var(--page-ink, CanvasText);
+}
+.dc-columns button[aria-pressed='true'] {
+  font-weight: 600;
+}
+.dc-columns button:focus-visible {
+  outline: 1px dashed currentColor;
+  outline-offset: 2px;
+}
+.dc-best {
+  font-size: 10px;
+}
+.dc-front-name,
+.dc-line-name {
+  paint-order: stroke;
+  stroke: var(--page-ground, Canvas);
+  stroke-width: 3px;
+}
+.dc-front-name {
+  fill: currentColor;
+}

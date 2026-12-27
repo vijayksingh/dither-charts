@@ -8,9 +8,9 @@ import {useTravel} from '../engine/travel';
 import {gooFilter} from '../material/gooey/base';
 import {rampFor, type Palette} from '../material/ramp';
 import type {Ramp} from '../material/types';
-import {linearScale} from '../scales';
+import {linearScale, logScale} from '../scales';
 import {useWidth} from '../use-width';
-import {f, HALFTONE, inkAt, Inks, mix, pixelSide} from './looks';
+import {f, HALFTONE, inkAt, Inks, mix, pixelSide, stamp} from './looks';
 import {Legend, seriesPalettes} from './series';
 
 /* ─────────────────────────────────────────────────────────
@@ -21,8 +21,11 @@ import {Legend, seriesPalettes} from './series';
  * point is read. With groups, each dot takes the color of the group that
  * crowds it most.
  *
- *   cloud   the points over their density (the default)
- *   points  the points alone
+ *   cloud     the points over their density (the default)
+ *   points    the points alone
+ *   frontier  the points nothing beats on both axes, joined by a line, with
+ *             dots behind it that swell toward it. Any point off the line has
+ *             one on it that is at least as good both ways. Needs `better`.
  * ───────────────────────────────────────────────────────── */
 
 const LAYOUT = {headroom: 14, labelHeight: 22, right: 14, inset: 10};
@@ -36,9 +39,11 @@ const CLOUD = {
   melt: 0.3,   // gooey: above this density the dots run together
   quiet: 48,   // % the ink gives way, so points stay in front
 };
+const FRONTIER = {depth: 84, quiet: 30, least: 0.04}; // px over which the dots behind the line fade
 const MOVE = /* @__PURE__ */ (() => ({grow: MOTION.grow, shrink: MOTION.grow, stagger: false}))();
 
-export type ScatterVariant = 'cloud' | 'points';
+export type ScatterVariant = 'cloud' | 'points' | 'frontier';
+type Better = 'higher' | 'lower';
 
 export interface ScatterChartProps<T> extends ChartProps<T>, SelectionProps<T> {
   /** The number that places a point from left to right. */
@@ -51,7 +56,12 @@ export interface ScatterChartProps<T> extends ChartProps<T>, SelectionProps<T> {
   group?: Accessor<T, Label>;
   /** One palette per group, in the order the groups first appear. */
   palettes?: readonly Palette[];
+  /** The default is `frontier` when there is a `better`, and `cloud` when there isn't. */
   variant?: ScatterVariant;
+  /** Which way is better on each axis, such as `{x: 'lower', y: 'higher'}` for cost and score. */
+  better?: {x: Better; y: Better};
+  /** 'log' for an `x` that spans several sizes, such as prices from 0.1 to 100. Every `x` must be above 0. */
+  xScale?: 'linear' | 'log';
   /** What `x` counts. `unit` is for `y`. */
   xUnit?: string;
   /** Writes an `x` value. The default follows `locale`. */
@@ -128,8 +138,38 @@ const Cloud = /* @__PURE__ */ memo(function Cloud({spots, groups, ramps, materia
   );
 });
 
-function Scatter<T>({data, x, y, name, group, title, caption, unit = '', xUnit = '', format, xFormat, locale = 'en-GB', variant = 'cloud', height = 240, material, palette = 'tide', palettes, selectedPalette, motion: _motion, appearance, loading = false, empty = 'No data', selected: selectedProp, defaultSelected, onSelectedChange, onActiveChange, figureRef, ...dom}: ScatterChartProps<T> & {figureRef: Ref<HTMLElement>}) {
+/** The dots behind the frontier: `sx` and `sy` are 1 where larger px is worse. */
+const Behind = /* @__PURE__ */ memo(function Behind({points, sx, sy, ramp, material, width, height, melt}: {points: readonly (readonly [number, number])[]; sx: number; sy: number; ramp: Ramp; material: string; width: number; height: number; melt: string}) {
+  const p = material === 'pixel' ? HALFTONE.pixel : HALFTONE.pitch;
+  const square = material === 'pixel' || material === 'solid';
+  const into = {inks: new Inks(), melted: new Inks()};
+  for (let row = 0; row < Math.floor(height / p); row++) {
+    for (let column = 0; column < Math.floor(width / p); column++) {
+      const cx = (column + (!square && row % 2 ? 1 : 0.5)) * p;
+      const cy = (row + 0.5) * p;
+      // How far behind the line: the deepest it lies inside any one point's corner.
+      let deep = -1;
+      for (const [x, y] of points) deep = Math.max(deep, Math.min(sx * (cx - x), sy * (cy - y)));
+      if (deep < 2) continue;
+      const g = 1 - deep / FRONTIER.depth;
+      if (g < FRONTIER.least) continue;
+      if (material === 'solid') {
+        const layer = g > 0.66 ? 3 : g > 0.33 ? 2 : 1;
+        into.inks.add(mix(ramp.rise[1], 'transparent', 94 - layer * 16), `M${cx - p / 2} ${cy - p / 2}h${p}v${p}h${-p}z`);
+      } else stamp(material, inkAt(ramp, g * 0.8), into, cx, cy, g * 0.9, column, row);
+    }
+  }
+  return (
+    <g shapeRendering={square ? 'crispEdges' : 'auto'} opacity={material === 'solid' ? 1 : 1 - FRONTIER.quiet / 100}>
+      {into.inks.nodes()}
+      {material === 'gooey' && <g filter={melt}>{into.melted.nodes()}</g>}
+    </g>
+  );
+});
+
+function Scatter<T>({data, x, y, name, group, title, caption, unit = '', xUnit = '', format, xFormat, locale = 'en-GB', better, variant: wantedVariant = better ? 'frontier' : 'cloud', xScale = 'linear', height = 240, material, palette = 'tide', palettes, selectedPalette, motion: _motion, appearance, loading = false, empty = 'No data', selected: selectedProp, defaultSelected, onSelectedChange, onActiveChange, figureRef, ...dom}: ScatterChartProps<T> & {figureRef: Ref<HTMLElement>}) {
   const id = useChartId();
+  const variant = wantedVariant === 'frontier' && !better ? 'cloud' : wantedVariant;
   const [onLight, look] = useOnLight(appearance);
   const [ramp, signal] = useRamps(onLight, palette, selectedPalette);
   const [box, measured] = useWidth<HTMLDivElement>(536);
@@ -138,7 +178,7 @@ function Scatter<T>({data, x, y, name, group, title, caption, unit = '', xUnit =
   // A point needs both numbers. Left to right, so the arrow keys move the way the eye does.
   const known = data
     .map((datum, i) => ({datum, x: amount(x, datum, i), y: amount(y, datum, i), name: String(read(name, datum, i)), group: group ? String(read(group, datum, i)) : ''}))
-    .filter((d): d is typeof d & {x: number; y: number} => d.x !== null && d.y !== null)
+    .filter((d): d is typeof d & {x: number; y: number} => d.x !== null && d.y !== null && (xScale !== 'log' || d.x > 0))
     .sort((a, b) => a.x - b.x || a.y - b.y);
   const groups = [...new Set(data.map((d, i) => (group ? String(read(group, d, i)) : '')))];
   const {active, found: selected, point, toggle, plotProps} = useSelection({data: known.map((d) => d.datum), keys: known.map((d) => d.name), grid: {rows: 1}, selected: selectedProp, defaultSelected, onSelectedChange, onActiveChange});
@@ -151,7 +191,9 @@ function Scatter<T>({data, x, y, name, group, title, caption, unit = '', xUnit =
   const width = Math.max(120, Math.floor(measured - left - LAYOUT.right));
   const plot = {x: left, y: LAYOUT.headroom, width, height};
   const base = plot.y + height;
-  const vx = linearScale(range(known.map((d) => d.x)), [plot.x + LAYOUT.inset, plot.x + width - LAYOUT.inset], {count: Math.max(2, Math.min(9, Math.round(width / 52)))});
+  const steps = {count: Math.max(2, Math.min(9, Math.round(width / 52)))};
+  const across_: [number, number] = [plot.x + LAYOUT.inset, plot.x + width - LAYOUT.inset];
+  const vx = xScale === 'log' ? logScale(known.length ? range(known.map((d) => d.x)) : [1, 10], across_, steps) : linearScale(range(known.map((d) => d.x)), across_, steps);
 
   const places = known.map((d) => [vx(d.x), vy(d.y)] as const);
   // As shares of the plot, so a change of size isn't a change of data.
@@ -167,6 +209,21 @@ function Scatter<T>({data, x, y, name, group, title, caption, unit = '', xUnit =
   const placeKey = places.join() + picked;
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const spots = useMemo(() => places.map(([px, py], i) => ({x: px - plot.x, y: py - plot.y, group: inGroup(i)})).filter((_, i) => visible(i)), [placeKey]);
+
+  // On the frontier: nothing else is at least as good on both axes and better on one.
+  const [bx, by] = [better?.x === 'lower' ? -1 : 1, better?.y === 'lower' ? -1 : 1];
+  const front = variant !== 'frontier' ? [] : known.map((_, i) => i).filter((i) => visible(i) && !known.some((d, j) => j !== i && visible(j) && bx * (d.x - known[i].x) >= 0 && by * (d.y - known[i].y) >= 0 && (d.x !== known[i].x || d.y !== known[i].y)));
+  const corners = front.map(at);
+  // Steps, not straight lines between points: nothing is known to sit in between.
+  let edge = '';
+  if (corners.length) {
+    const worst = [bx > 0 ? plot.x : plot.x + width, by > 0 ? base : plot.y];
+    const path = bx > 0 ? [...corners].reverse() : corners;
+    // From the point that is best across, to the one that is best up.
+    edge = `M${f(path[0][0])} ${worst[1]}V${f(path[0][1])}`;
+    for (const [cx, cy] of path.slice(1)) edge += `H${f(cx)}V${f(cy)}`;
+    edge += `H${worst[0]}`;
+  }
 
   const kind = material?.name ?? 'dither';
   const square = kind === 'pixel';
@@ -188,6 +245,22 @@ function Scatter<T>({data, x, y, name, group, title, caption, unit = '', xUnit =
     const edge = {fill, stroke: 'var(--page-ground, Canvas)', strokeWidth: 1.5};
     return square ? <rect x={Math.round(cx - r)} y={Math.round(cy - r)} width={2 * r} height={2 * r} shapeRendering="crispEdges" {...edge} /> : <circle cx={f(cx)} cy={f(cy)} r={r} {...edge} />;
   };
+  /** No room for the name on the outer side. */
+  const nameInside = (i: number) => bx < 0 && at(i)[0] - known[i].name.length * 6.1 - 8 < plot.x;
+  // Names on the frontier, from the best up; one that would touch a name already there is left for the pointer.
+  const placed: {i: number; x: number; y: number; end: boolean}[] = [];
+  const taken: [number, number, number, number][] = [];
+  for (const i of [...front].sort((a, b) => by * (known[b].y - known[a].y))) {
+    const out = nameInside(i) ? 1 : bx;
+    const [px, py] = at(i);
+    const x = px + out * 8;
+    const y = py - by * 8 + (by > 0 ? 0 : 6);
+    const wide = known[i].name.length * 6.1;
+    const spot: [number, number, number, number] = [out > 0 ? x : x - wide, y - 10, out > 0 ? x + wide : x, y + 3];
+    if (spot[3] > base || taken.some((t) => spot[0] < t[2] + 6 && spot[2] > t[0] - 6 && spot[1] < t[3] && spot[3] > t[1])) continue;
+    taken.push(spot, [px - 7, py - 7, px + 7, py + 7]);
+    placed.push({i, x, y, end: out < 0});
+  }
   const inkOf = (i: number) => (selected === i ? signal : ramps[Math.max(0, group ? inGroup(i) : 0)]).rise[2];
 
   return (
@@ -203,9 +276,9 @@ function Scatter<T>({data, x, y, name, group, title, caption, unit = '', xUnit =
         title,
         caption,
         format: shown === null ? undefined : format,
-        reading: {value: shown === null ? known.length : known[shown].y, decimals: shown === null ? 0 : decimalsOf(known.map((d) => d.y)), digits: shown === null ? String(known.length).length : String(Math.floor(Math.max(...known.map((d) => Math.abs(d.y))))).length + decimalsOf(known.map((d) => d.y)), label: shown === null ? (known.length === 1 ? 'point' : 'points') : `${known[shown].name}, at ${across.withUnit(known[shown].x)}`},
+        reading: {value: shown === null ? (front.length || known.length) : known[shown].y, decimals: shown === null ? 0 : decimalsOf(known.map((d) => d.y)), digits: shown === null ? String(front.length || known.length).length : String(Math.floor(Math.max(...known.map((d) => Math.abs(d.y))))).length + decimalsOf(known.map((d) => d.y)), label: shown === null ? (front.length ? `of ${known.length} on the frontier` : known.length === 1 ? 'point' : 'points') : `${known[shown].name}, at ${across.withUnit(known[shown].x)}`},
         keys: 'Use arrow keys to move between points from left to right, Enter to select.',
-        live: active === null ? '' : `${known[active].name}: ${withUnit(known[active].y)} at ${across.withUnit(known[active].x)}${known[active].group ? `, ${known[active].group}` : ''}${selected === active ? ', selected' : ''}`,
+        live: active === null ? '' : `${known[active].name}: ${withUnit(known[active].y)} at ${across.withUnit(known[active].x)}${known[active].group ? `, ${known[active].group}` : ''}${front.includes(active) ? ', on the frontier' : ''}${selected === active ? ', selected' : ''}`,
         height: base + LAYOUT.labelHeight,
         loading,
         nothing: known.length ? null : empty,
@@ -234,14 +307,30 @@ function Scatter<T>({data, x, y, name, group, title, caption, unit = '', xUnit =
                   <Cloud spots={spots} groups={Math.max(1, groups.length)} ramps={ramps} material={kind} width={width} height={height} melt={`url(#${id}-melt)`} />
                 </g>
               )}
+              {variant === 'frontier' && (
+                <>
+                  <g transform={`translate(${plot.x} ${plot.y})`}>
+                    <Behind points={corners.map(([cx, cy]) => [cx - plot.x, cy - plot.y] as const)} sx={-bx} sy={by} ramp={ramp} material={kind} width={width} height={height} melt={`url(#${id}-melt)`} />
+                  </g>
+                  <path d={edge} fill="none" stroke={ramp.rise[2]} strokeWidth={1.5} />
+                </>
+              )}
               {shown !== null && (
                 <path d={`M${left - 4} ${f(at(shown)[1])}H${f(at(shown)[0])}V${base}`} fill="none" stroke="currentColor" strokeDasharray="2 3" opacity={0.6} />
               )}
               {known.map((d, i) => (
                 <g key={d.name} className="dc-mark" data-dc-mark data-active={active === i || undefined} data-selected={selected === i || undefined} data-dimmed={!visible(i) || undefined}>
-                  {dot(i, active === i ? POINT.active : POINT.radius, inkOf(i))}
+                  {dot(i, active === i ? POINT.active : variant === 'frontier' && !front.includes(i) ? POINT.radius - 1 : POINT.radius, inkOf(i))}
                 </g>
               ))}
+              {/* The corner outside the line is empty: nothing is better, so a name there covers no point. */}
+              {placed.map(({i, x: nx, y: ny, end}) =>
+                i === shown ? null : (
+                  <text key={known[i].name} x={f(nx)} y={f(ny)} textAnchor={end ? 'end' : 'start'} className="dc-label dc-front-name">
+                    {known[i].name}
+                  </text>
+                ),
+              )}
               {shown !== null && (
                 <>
                   {dot(shown, POINT.active, inkOf(shown))}

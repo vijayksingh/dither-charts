@@ -1,6 +1,6 @@
 # Dither Charts
 
-Dithered SVG charts for React: forecast, bar, stacked bars, line, scatter, ranked bars, donut, radar, gauge and calendar. Each one comes in four materials: dither, pixel, gooey and solid.
+Dithered SVG charts for React: forecast, bar, stacked bars, line, scatter, ranked bars, donut, radar, gauge and calendar, plus four for comparing models and reading agent runs. Each one comes in four materials: dither, pixel, gooey and solid.
 
 See them all at [dithered.dev/charts](https://dithered.dev/charts).
 
@@ -41,6 +41,10 @@ The charts use hooks and browser events. In Next.js, import them from a file tha
 | `ScatterChart` | Two numbers for each datum, over dots that swell where points crowd |
 | `RadarChart` | Several values of one thing, with an optional outline to compare against |
 | `GaugeChart` | One value between two ends, with an optional target |
+| `MultiLineChart` | One line for each series, named at its end |
+| `IntervalChart` | A score for each name and its 95% range, so close scores aren't read as a ranking |
+| `MatrixChart` | Several measures of several things, such as models by benchmark, or tries that passed out of five |
+| `TraceChart` | What ran, when and for how long: an agent's steps, tool calls and the agents it started |
 | `CalendarChart` | One tile per day, with weeks as columns |
 | `ForecastChart` | Known days, then a cloud of dust that is dense where a value is likely |
 
@@ -145,6 +149,28 @@ The four newer charts take the whole material (`pixel`, `gooey`, `solid`). They 
 <ScatterChart data={walks} x="minutes" y="km" name="walk" group="kind" title="Walks" />
 <RadarChart data={notes} x="note" y="mine" against="house" againstName="House blend" title="Tasting" />
 <GaugeChart value={353} max={500} target={400} unit="GB" title="Storage used" />
+```
+
+## Models and agents
+
+Which scores are really apart, and what does a better one cost? `low` and `high` are the ends of a 95% range. With `better`, a scatter joins the points nothing beats on both axes.
+
+```tsx
+<IntervalChart data={scores} x="model" y="score" low="low" high="high" title="Tasks solved" />
+<ScatterChart data={models} x="cost" y="score" name="model" better={{x: 'lower', y: 'higher'}} xScale="log" title="Score by cost" />
+```
+
+A matrix compares models on several benchmarks. Press a column's name to rank by it. `variant="counted"` shows how many tries out of `of` passed.
+
+```tsx
+<MatrixChart data={benchmarks} x="model" y={['coding', 'maths']} title="By benchmark" />
+<MatrixChart data={tasks} x="task" y={['heron', 'otter']} variant="counted" of={5} title="Five tries each" />
+```
+
+A trace takes one row of data for each step. `variant="waterfall"` gives each step a line of its own.
+
+```tsx
+<TraceChart data={steps} x="step" start="start" end="end" kind="kind" lane="agent" failed="failed" title="One agent run" />
 ```
 
 Pressing a series in a stacked chart's legend moves it down to the axis, where it can be compared from bar to bar. `series`, `defaultSeries` and `onSeriesChange` control it.

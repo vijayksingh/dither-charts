@@ -100,6 +100,46 @@
     "gzip": true
   },
   {
+    "name": "MultiLineChart",
+    "path": "dist/index.js",
+    "import": "{ MultiLineChart }",
+    "ignore": [
+      "react",
+      "react/jsx-runtime"
+    ],
+    "gzip": true
+  },
+  {
+    "name": "IntervalChart",
+    "path": "dist/index.js",
+    "import": "{ IntervalChart }",
+    "ignore": [
+      "react",
+      "react/jsx-runtime"
+    ],
+    "gzip": true
+  },
+  {
+    "name": "MatrixChart",
+    "path": "dist/index.js",
+    "import": "{ MatrixChart }",
+    "ignore": [
+      "react",
+      "react/jsx-runtime"
+    ],
+    "gzip": true
+  },
+  {
+    "name": "TraceChart",
+    "path": "dist/index.js",
+    "import": "{ TraceChart }",
+    "ignore": [
+      "react",
+      "react/jsx-runtime"
+    ],
+    "gzip": true
+  },
+  {
     "name": "one material, one chart",
     "path": "dist/index.js",
     "import": "{ pixelBars }",

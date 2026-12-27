@@ -1,7 +1,7 @@
 {
   "name": "@unlocalhosted/dither-charts",
   "version": "0.1.0",
-  "description": "Dithered SVG charts for React: forecast, bar, stacked bar, line, scatter, ranked bar, donut, radar, gauge and calendar, in four materials",
+  "description": "Dithered SVG charts for React: forecast, bar, stacked bar, line, scatter, ranked bar, donut, radar, gauge and calendar, plus charts for comparing models and reading agent runs, in four materials",
   "type": "module",
   "license": "MIT",
   "sideEffects": [

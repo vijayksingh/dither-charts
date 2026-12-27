@@ -23,7 +23,7 @@
 
 - **The itch:** "add it to the charts library and show me all components and also lets bring it into the dither dev platform".
 - **The system behind it:** the library drew charts but left their type and layout styles in its demo, so no other site could use it without copying them.
-- **What we chose:** `ForecastChart` paints the known days with whichever material is picked, and draws the dust on that material's own grid. Pixel gets 8px dust. The day and the limit are sliders that work with a pointer or the keyboard. The shared styles moved into the library.
+- **What we chose:** `ForecastChart` paints the known days with whichever material is picked, and draws the dust on that material's own grid. Pixel gets 8px dust (4px since 2026-12-27). The day and the limit are sliders that work with a pointer or the keyboard. The shared styles moved into the library.
 - **The site:** a Charts page shows all four charts in four materials and six palettes. The package isn't on npm, so a script copies the source into the site's repository and records the commit it came from.
 - **What looking caught:** after a theme switch the dust kept the old theme's tones, because a canvas holds painted colours. It repaints now.
 - **The proof:** both sliders dragged with a mouse, the keyboard reading checked, all four materials photographed, plus the light theme and a 390px screen. Both projects type-checked and built without errors in the 16:00 batch, and the built page was opened in the browser. No tests were run.
@@ -106,6 +106,31 @@
 - **Also fixed:** the 10:00 build's only type error, in the ranked bars.
 - **Not checked:** the four charts haven't been type-checked or built.
 - **Media hook:** picking Video in the stacked chart's legend, with the parts changing places. Page: `#more` in the demo.
+
+## Models and agents
+
+### Pixel got finer (2026-12-27)
+
+- **The itch:** "in the pixel mode the pixel size in bar chart and all is way too big like it start loosing the aesthetic and start looking like large blob".
+- **The system behind it:** every pixel chart drew in 8px squares, a size chosen for pixel art at poster scale. A bar is 24px wide, so it was three squares across, and the change in dot size had no room to show.
+- **The fix:** 4px everywhere, set in two places instead of nine. A bar is six across. Dots come in three sizes, and an ordered pattern mixes one size into the next so there is no hard band.
+- **The proof:** every pixel chart in the gallery looked at in the dark. No tests were run.
+- **Media hook:** one bar chart at 8px and at 4px.
+
+### Comparing models and reading agent runs (2026-12-27)
+
+- **The itch:** "think about the agents performance and benchmarks and how the models comparison is shown add some items from that perspective".
+- **How we chose:** we looked at how METR, Artificial Analysis and Princeton's agent leaderboard show results, and listed the questions a reader has. Then we built only the forms the library couldn't draw.
+- **Is this one really better?** `IntervalChart` draws each score inside a cloud of dots that thins out where the true value is unlikely. Point at a model and its range runs down the plot. Models it touches stay lit and the rest step back. Overlap is a quick guide, not a significance test, so the label says "overlaps 4 others" and not "tied".
+- **What does better cost?** `ScatterChart` takes `better` and a log axis. It joins the models nothing beats on both score and cost, and names them.
+- **Better at what?** `MatrixChart` shows models by benchmark. Press a benchmark and the rows move into its order.
+- **Does it work every time?** The same chart, counted: five blocks for five tries.
+- **Where does it stop working?** `MultiLineChart`, for success by length of task. It also closes the oldest gap in the library, a chart with several lines.
+- **What did the agent do?** `TraceChart` lays steps along time, one lane per agent, stacked where they ran at once. A failed step is hollow with a cross.
+- **What looking caught:** names on the cost frontier ran into each other, so one that would touch another now waits for the pointer. Rows changing places in the matrix showed through each other's dots.
+- **The data:** the models and scores in the examples are made up. None is a real result.
+- **Not checked:** not type-checked or built, and neon hasn't reviewed it.
+- **Media hook:** pressing Research in the matrix and watching Wren climb from third to first. Page: `#evals` in the demo.
 
 ## Open gaps
 

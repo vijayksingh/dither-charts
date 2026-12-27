@@ -11,6 +11,10 @@ export {StackedChart, type StackedChartProps, type StackedVariant} from './chart
 export {ScatterChart, type ScatterChartProps, type ScatterVariant} from './charts/ScatterChart';
 export {RadarChart, type RadarChartProps, type RadarVariant} from './charts/RadarChart';
 export {GaugeChart, type GaugeChartProps, type GaugeVariant} from './charts/GaugeChart';
+export {MultiLineChart, type MultiLineChartProps} from './charts/MultiLineChart';
+export {IntervalChart, type IntervalChartProps, type IntervalVariant} from './charts/IntervalChart';
+export {MatrixChart, type MatrixChartProps, type MatrixVariant} from './charts/MatrixChart';
+export {TraceChart, type TraceChartProps, type TraceVariant} from './charts/TraceChart';
 export type {ChartVariant, Picture} from './charts/looks';
 
 export {ChartHeader, ChartTitle, ChartCaption, ChartValue, ChartPlot, ChartNote, ChartReference} from './chart';

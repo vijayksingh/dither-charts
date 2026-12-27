@@ -56,6 +56,13 @@
 - **The proof:** all sixteen combinations of variant and material were looked at on one sheet. No tests were run, and the code hasn't been type-checked yet.
 - **Media hook:** one ring stepping through the four variants.
 
+### Looking past the dotted fade (2026-12-27)
+
+- **The itch:** "i would like to polish this as well, as this is the same reigerated look that every one implements for dithered experiences", about the ranked bars.
+- **The system behind it:** every bar is a light-to-dark fade in the same dot pattern. The dots decorate the bar and say nothing about the value.
+- **What we tried:** eight directions beside the current one, in `demo/prototypes/ranked-r2.html`. In each one the dots have a job: showing a picture, crumbling at the newest end, counting, or gathering at the value. The owner hasn't picked yet.
+- **Media hook:** the sheet of nine.
+
 ## Open gaps
 
 - Bar and line charts print every label, so long ones overlap unless `tickLabel` shortens them. The chart should drop the labels that don't fit.

@@ -1,6 +1,7 @@
 import {useId, useMemo, useState} from 'react';
 import {useDialKit} from 'dialkit';
-import {createDitherScale, INK, palettes, type DitherScale} from '../src';
+import {createDitherScale, INK, type DitherScale} from '../src/dither';
+import {palettes} from '../src/palettes';
 import {FPS, useTicks} from '../src/clock';
 import {dissolveFrame, useDissolve, DISSOLVE, type DissolveFrame} from '../src/dissolve';
 import {GLOW, useAfterglow, type Afterglow} from '../src/afterglow';

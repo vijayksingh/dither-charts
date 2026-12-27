@@ -75,10 +75,27 @@
 - **The proof:** both charts were looked at in three looks and four materials with a day selected, and in light theme for one material. No tests were run.
 - **Media hook:** the halftone line, with its dots following the curve.
 
+### An API people can stay on (2026-12-27)
+
+- **The itch:** "can you ensure our api quality is upto the bar of high quality libraries like radix and this https://evilcharts.com/docs/echarts/line-chart/static".
+- **How we found it:** read Radix's slider and composition pages and EvilCharts' line chart, then checked every prop of ours against them.
+- **What was wrong:** no `ref`, `className` or custom colors. Selection was an index in five charts and a name in one. Some materials were values and some were functions. A missing value was drawn as 0. Bars and lines ignored the width they were given. About sixty internals were exported.
+- **What we chose:** one line still makes a finished chart, and children replace its layout. The parts have flat names such as `ChartTitle`, because `Chart.Title` can't be read in a React Server Component. The rules are in `docs/API.md`.
+- **The proof:** a page of edge cases at `#api` in the gallery: a goal line, pounds, a gap in a line, loading, empty and forty long names. No type-check, build or test has run on it yet.
+
+### Colors for paper (2026-12-27)
+
+- **The itch:** "also the colors look horrible on white we have to nail the aesthetic as much as we nail motion and the behaviour , the aesthetic is what make people click".
+- **The system behind it:** the palettes were made for a dark page. On a light one the bright ends were mixed with black text to keep them visible, so dots went purple, pale, then grey-brown.
+- **What we tried:** one ink, two inks and an overprint, for six palettes on white and black, in `demo/prototypes/inks-r1.html`. The colors are Radix Colors steps.
+- **The fix:** every palette has inks for each kind of page. The hue turns as the value rises, pink into violet or amber into red. Charts read the page's text color to know which to use. Dark pages improved too, because the tips no longer wash out to white.
+- **Media hook:** the row of six palettes on white, before and after.
+
 ## Open gaps
 
+- The tests were written for the old props and need rewriting.
+- Neon hasn't reviewed the API or the inks: its quota was used up that day.
 - The tests for bar and line charts were written for the shaded look, which is no longer the default. Some of them will fail until they are updated.
-- Bar and line charts print every label, so long ones overlap unless `tickLabel` shortens them. The chart should drop the labels that don't fit.
 - `ForecastChart`, `RankedChart` and `DonutChart` have no tests.
 - The forecast expects one value per day with no gaps, and a limit that is approached from below.
 - Reduced motion is written but hasn't been watched.

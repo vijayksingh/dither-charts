@@ -8,11 +8,11 @@ import {ranked} from './ranked';
 
 export {PIXEL} from './base';
 
-/** Pixel for one chart: import only the slice a chart draws. Each call is a fresh material. */
-export const pixelBars = () => compose('pixel', base, [bars]);
-export const pixelLine = () => compose('pixel', base, [line]);
-export const pixelCalendar = () => compose('pixel', base, [calendar]);
-export const pixelRanked = () => compose('pixel', base, [ranked]);
-export const pixelDonut = () => compose('pixel', base, [donut]);
+/** Pixel for one chart: import only the slice a chart draws.  */
+export const pixelBars = /* @__PURE__ */ compose('pixel', base, [bars]);
+export const pixelLine = /* @__PURE__ */ compose('pixel', base, [line]);
+export const pixelCalendar = /* @__PURE__ */ compose('pixel', base, [calendar]);
+export const pixelRanked = /* @__PURE__ */ compose('pixel', base, [ranked]);
+export const pixelDonut = /* @__PURE__ */ compose('pixel', base, [donut]);
 /** Every shape. */
-export const pixel = () => compose('pixel', base, [bars, line, calendar, ranked, donut]);
+export const pixel = /* @__PURE__ */ compose('pixel', base, [bars, line, calendar, ranked, donut]);

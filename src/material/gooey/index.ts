@@ -9,17 +9,19 @@ import {ranked} from './ranked';
 export {GOOEY} from './base';
 export type {GooeyOptions, GooeyTune} from './base';
 
-/** Gooey for one chart: import only the slice a chart draws. Each call is a fresh material. */
-export const gooeyBars = (options?: GooeyOptions) => compose('gooey', base, [bars(tuned(options))]);
-export const gooeyLine = (options?: GooeyOptions) => compose('gooey', base, [line(tuned(options))]);
-export const gooeyCalendar = (options?: GooeyOptions) => compose('gooey', base, [calendar(tuned(options))]);
-export const gooeyRanked = (options?: GooeyOptions) => compose('gooey', base, [ranked(tuned(options))]);
-export const gooeyDonut = (options?: GooeyOptions) => compose('gooey', base, [donut(tuned(options))]);
-/** Every shape. */
-export function gooey(options?: GooeyOptions) {
-  const t = tuned(options);
-  return compose('gooey', base, [bars(t), line(t), calendar(t), ranked(t), donut(t)]);
-}
+const t = /* @__PURE__ */ tuned();
 
-/** The default gooey material: every behaviour on. */
-export const goo = /* @__PURE__ */ gooey();
+/** Gooey for one chart: import only the slice a chart draws. */
+export const gooeyBars = /* @__PURE__ */ compose('gooey', base, [/* @__PURE__ */ bars(t)]);
+export const gooeyLine = /* @__PURE__ */ compose('gooey', base, [/* @__PURE__ */ line(t)]);
+export const gooeyCalendar = /* @__PURE__ */ compose('gooey', base, [/* @__PURE__ */ calendar(t)]);
+export const gooeyRanked = /* @__PURE__ */ compose('gooey', base, [/* @__PURE__ */ ranked(t)]);
+export const gooeyDonut = /* @__PURE__ */ compose('gooey', base, [/* @__PURE__ */ donut(t)]);
+
+/** Gooey with your own options, for every shape. Make it once, outside your component. */
+export function createGooey(options?: GooeyOptions) {
+  const own = tuned(options);
+  return compose('gooey', base, [bars(own), line(own), calendar(own), ranked(own), donut(own)]);
+}
+/** Every shape. */
+export const gooey = /* @__PURE__ */ createGooey();

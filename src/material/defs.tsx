@@ -1,4 +1,5 @@
 import {createContext, useContext, type ReactNode} from 'react';
+import {rampFor, SIGNAL, type Palette} from './ramp';
 import type {Material, Ramp} from './types';
 
 /**
@@ -8,19 +9,29 @@ import type {Material, Ramp} from './types';
  * so each shadow root needs its own <ChartDefs>.
  */
 export const defsPrefix = (material: Material, ramp: Ramp, pitch: number) => `dc-${material.name}-${ramp.name}-${pitch}`;
+const PITCH = 2;
 
-const Provided = createContext<ReadonlySet<string>>(new Set());
+const Provided = /* @__PURE__ */ createContext<ReadonlySet<string>>(new Set());
 
-/** Render once near the page root with the materials and palettes in use. */
-export function ChartDefs({materials, ramps, pitch = 2, children}: {materials: Material[]; ramps: Ramp[]; pitch?: number; children?: ReactNode}) {
+export interface ChartDefsProps {
+  materials: readonly Material<any, any>[];
+  /** The palettes your charts use. Their selection colors are included. */
+  palettes: readonly Palette[];
+  children?: ReactNode;
+}
+/** Optional. Wrap a page that has many charts, and they share one set of patterns instead of drawing one each. */
+export function ChartDefs({materials, palettes, children}: ChartDefsProps) {
   const keys = new Set<string>();
   const defs: ReactNode[] = [];
+  // For both kinds of page: a chart's own background decides which it uses.
+  const ramps = palettes.flatMap((p) => [p, typeof p === 'string' ? SIGNAL[p] : ('ember' as const)]).flatMap((p) => [rampFor(p), rampFor(p, true)]);
   for (const material of materials) {
     if (!material.defs) continue;
     for (const ramp of ramps) {
-      const prefix = defsPrefix(material, ramp, pitch);
+      const prefix = defsPrefix(material, ramp, PITCH);
+      if (keys.has(prefix)) continue;
       keys.add(prefix);
-      defs.push(<g key={prefix}>{material.defs(ramp, pitch, prefix)}</g>);
+      defs.push(<g key={prefix}>{material.defs(ramp, PITCH, prefix)}</g>);
     }
   }
   return (

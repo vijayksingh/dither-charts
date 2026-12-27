@@ -1,6 +1,7 @@
 import {memo, useEffect, useLayoutEffect, useState, type ReactNode} from 'react';
 import {BAYER} from '../dither';
 import {gooFilter} from '../material/gooey/base';
+import {pictureStops} from '../material/ramp';
 import type {Mark, MarkState, Ramp} from '../material/types';
 
 /* ─────────────────────────────────────────────────────────
@@ -19,7 +20,8 @@ import type {Mark, MarkState, Ramp} from '../material/types';
  * A material changes the grain, never the idea: pixel prints squares and
  * draws the picture in 8px cells, gooey lets the dots melt together and
  * paints a smooth picture, solid cuts the picture from flat paper.
- * Bright ends mix toward the text colour, so they hold on light pages too.
+ * Color rises with the value through a palette's three inks (inks.ts), which
+ * end deep on a light page and bright on a dark one.
  *
  * Bars are drawn one at a time, so a ranked chart can stack whole rows while
  * they change places. Dots and blocks are drawn from the row's own corner and
@@ -44,7 +46,6 @@ export interface LookProps {
 
 const f = (n: number) => +n.toFixed(2);
 const mix = (a: string, b: string, pct: number) => `color-mix(in oklab, ${a}, ${b} ${Math.round(pct)}%)`;
-const bright = (r: Ramp) => mix(r.light, 'currentColor', 62);
 /** Paths collected by fill, so a row of many shapes is a handful of nodes. */
 class Inks {
   private map = new Map<string, string>();
@@ -60,29 +61,28 @@ class Inks {
 
 const HALFTONE = {
   pitch: 6,
-  lines: 4,
   from: 0.13,   // the smallest dot's radius, as a share of the pitch
   to: 0.52,     // the largest: just touching
   curve: 1.1,
-  tones: 8,
+  tones: 10,
   melt: 0.45,   // gooey: dots melt together past this share of the length; smaller ones stay dots
   swell: 0.05,  // added under the pointer
 };
 
-/** Eight inks from the axis to the value: body, light, then toward the text colour. */
+/** The ink at `g`, 0 at the axis and 1 at the value, in ten steps so dots gather into few paths. */
 const inkAt = (r: Ramp, g: number) => {
-  const step = Math.min(HALFTONE.tones - 1, Math.floor(g * HALFTONE.tones)) / (HALFTONE.tones - 1);
-  return step < 0.7 ? mix(r.body, r.light, (step / 0.7) * 100) : mix(r.light, 'currentColor', ((step - 0.7) / 0.3) * 46);
+  const step = Math.min(HALFTONE.tones, Math.round(g * HALFTONE.tones)) / HALFTONE.tones;
+  return step < 0.55 ? mix(r.rise[0], r.rise[1], (step / 0.55) * 100) : mix(r.rise[1], r.rise[2], Math.min(1, (step - 0.55) / 0.4) * 100);
 };
 
 /** The filter gooey's dots melt through: once per chart, measured from a row's own corner. */
 export const MeltDefs = ({id, long, across = 48}: {id: string; long: number; across?: number}) => <defs>{gooFilter(`${id}-melt`, -8, -8, long + 16, across)}</defs>;
 
-const Dots = memo(function Dots({width: w, height, hue, lift, material, melt}: {width: number; height: number; hue: Ramp; lift: number; material: string; melt: string}) {
+const Dots = /* @__PURE__ */ memo(function Dots({width: w, height, hue, lift, material, melt}: {width: number; height: number; hue: Ramp; lift: number; material: string; melt: string}) {
   const square = material === 'pixel';
   const goo = material === 'gooey';
   const p = square ? 8 : HALFTONE.pitch;
-  const lines = square ? 3 : HALFTONE.lines;
+  const lines = Math.max(1, Math.floor(height / p + 0.01));
   const inks = new Inks();
   const melted = new Inks();
   const top = (height - lines * p) / 2;
@@ -124,7 +124,7 @@ export function Halftone({row: {mark, state, lift}, id, ramp, signal, material}:
 
 /* ── Counted ──────────────────────────────────────────── */
 
-const COUNTED = {height: 20, gap: 1, least: 4.5, upright: 3};
+const COUNTED = {quiet: 45, height: 20, gap: 1, least: 4.5, upright: 3};
 /** `blockSize` for a value axis that runs upward. */
 export const uprightBlock = (domain: number, height: number) => blockSize(domain, height, COUNTED.upright);
 
@@ -135,18 +135,18 @@ export function blockSize(domain: number, width: number, least = COUNTED.least) 
   for (let power = 1; ; power *= 10) for (const k of [1, 2, 5]) if (px * k * power >= least) return k * power;
 }
 
-const Blocks = memo(function Blocks({width, height, unit: u, hue, lift, rounded}: {width: number; height: number; unit: number; hue: Ramp; lift: number; rounded: boolean}) {
+const Blocks = /* @__PURE__ */ memo(function Blocks({width, height, unit: u, hue, lift, rounded}: {width: number; height: number; unit: number; hue: Ramp; lift: number; rounded: boolean}) {
   const round = rounded ? Math.min(2, (u - COUNTED.gap) / 2) : 0;
   const inks = new Inks();
-  const h = COUNTED.height;
+  const h = Math.min(COUNTED.height, height);
   const y = (height - h) / 2;
   const count = Math.ceil(width / u - 1e-3);
   for (let i = 0; i < count; i++) {
     // A value between two blocks ends in a part of one.
     const w = Math.min(u - COUNTED.gap, width - i * u);
     if (w <= 0.3) continue;
-    const base = mix(hue.shadow, hue.body, 45 + 55 * ((i % 10) / 9));
-    const fill = i === count - 1 ? bright(hue) : (i + 1) % 10 === 0 ? hue.light : lift > 0.02 ? mix(base, hue.light, 30 * lift) : base;
+    const ink = inkAt(hue, (i + 1) / count);
+    const fill = i === count - 1 ? hue.rise[2] : (i + 1) % 10 === 0 ? ink : mix(ink, 'transparent', COUNTED.quiet - 25 * lift);
     const x = f(i * u);
     const r = Math.min(round, w / 2);
     inks.add(fill, r ? `M${f(x + r)} ${y}h${f(w - 2 * r)}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${f(2 * r - w)}a${r} ${r} 0 0 1 ${-r} ${-r}v${2 * r - h}a${r} ${r} 0 0 1 ${r} ${-r}z` : `M${x} ${y}h${f(w)}v${h}h${f(-w)}z`);
@@ -216,7 +216,7 @@ const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 
 const useBeforePaint = typeof document === 'undefined' ? useEffect : useLayoutEffect;
 
 /** The picture in one ramp, drawn once per size. Empty on the server, until the first layout, and while no window needs it. */
-export function usePicture(on: boolean, picture: Picture, ramp: Ramp, material: string, width: number, height: number) {
+export function usePicture(on: boolean, onLight: boolean, picture: Picture, ramp: Ramp, material: string, width: number, height: number) {
   const [src, setSrc] = useState('');
   useBeforePaint(() => {
     if (!on) return;
@@ -228,7 +228,7 @@ export function usePicture(on: boolean, picture: Picture, ramp: Ramp, material: 
     canvas.height = h;
     const ctx = canvas.getContext('2d');
     if (!ctx || !w || !h) return;
-    const stops = ramp.stops.map(rgb);
+    const stops = pictureStops(ramp, onLight).map(rgb);
     const image = ctx.createImageData(w, h);
     for (let y = 0, i = 0; y < h; y++) {
       for (let x = 0; x < w; x++, i += 4) {
@@ -243,7 +243,7 @@ export function usePicture(on: boolean, picture: Picture, ramp: Ramp, material: 
     }
     ctx.putImageData(image, 0, 0);
     setSrc(canvas.toDataURL());
-  }, [on, picture, ramp, material, width, height]);
+  }, [on, onLight, picture, ramp, material, width, height]);
   return src;
 }
 
@@ -331,6 +331,7 @@ export interface AreaProps extends LookProps {
   line: string;
   base: number;
   step: number;
+  /** Indices into `points`; out of range when the day is in another run. */
   active: number | null;
   selected: number | null;
   domain: number;
@@ -339,7 +340,7 @@ export interface AreaProps extends LookProps {
 }
 
 /** The dots under a line. Round dots hang from it; pixel's squares keep to their grid. */
-const Hanging = memo(function Hanging({points, base, step, hue, signal, material, active, selected, melt}: Pick<AreaProps, 'points' | 'base' | 'step' | 'signal' | 'material' | 'active' | 'selected'> & {hue: Ramp; melt: string}) {
+const Hanging = /* @__PURE__ */ memo(function Hanging({points, base, step, hue, signal, material, active, selected, melt}: Pick<AreaProps, 'points' | 'base' | 'step' | 'signal' | 'material' | 'active' | 'selected'> & {hue: Ramp; melt: string}) {
   const square = material === 'pixel';
   const goo = material === 'gooey';
   const p = square ? 8 : HALFTONE.pitch;
@@ -385,7 +386,7 @@ export function Area({variant, id, plot, ramp, signal, material, points, area, l
   if (points.length < 2) return null;
   const slice = (day: number | null, fill: string, opacity?: number) => day !== null && points[day] && <rect x={points[day][0] - step / 2} y={plot.y} width={step} height={plot.height} fill={fill} opacity={opacity} />;
   const clip = `url(#${id}-area)`;
-  const edge = <path d={line} fill="none" stroke={variant === 'window' ? 'currentColor' : bright(ramp)} strokeWidth={variant === 'halftone' ? 1.5 : 2} strokeLinejoin="round" />;
+  const edge = <path d={line} fill="none" stroke={variant === 'window' ? 'currentColor' : ramp.rise[2]} strokeWidth={variant === 'halftone' ? 1.5 : 2} strokeLinejoin="round" />;
   if (variant === 'halftone') {
     return (
       <g shapeRendering={material === 'pixel' ? 'crispEdges' : 'auto'}>
@@ -411,10 +412,13 @@ export function Area({variant, id, plot, ramp, signal, material, points, area, l
   } else {
     // One layer for each unit, bottom up, cut to shape by the area.
     const u = (plot.height / domain) * uprightBlock(domain, plot.height);
+    // Ink runs from the axis to the line's highest point.
+    const crest = Math.max(0.01, ...points.map((p) => (base - p[1]) / plot.height));
     const layers = (hue: Ramp, x: number, w: number) => {
       const inks = new Inks();
       for (let i = 0; i * u < plot.height - 0.01; i++) {
-        const fill = (i + 1) % 10 === 0 ? hue.light : mix(hue.shadow, hue.body, 45 + 55 * ((i % 10) / 9));
+        const ink = inkAt(hue, (i * u) / plot.height / crest);
+        const fill = (i + 1) % 10 === 0 ? ink : mix(ink, 'transparent', COUNTED.quiet);
         inks.add(fill, `M${x} ${f(base - i * u)}h${w}v${f(-(u - COUNTED.gap))}h${-w}z`);
       }
       return inks.nodes();

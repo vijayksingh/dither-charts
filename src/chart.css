@@ -5,19 +5,19 @@
  *   --page-ink          its text colour, for the forecast's day tab
  *   --dc-font-display   a display face for the readout
  */
-.bar-chart {
-  width: fit-content;
-  max-width: 100%;
-  margin: 0 0 var(--dc-space-6);
+.dc-chart {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
 }
-.bar-head {
+.dc-header {
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
   gap: 24px;
   margin-bottom: 20px;
 }
-.bar-title {
+.dc-title {
   font-family: inherit;
   font-size: 15px;
   font-weight: 600;
@@ -25,50 +25,92 @@
   letter-spacing: -0.01em;
   margin: 0 0 4px;
 }
-.bar-caption {
+.dc-caption {
   margin: 0;
   color: var(--dc-label);
   font: 12px/1.2 var(--dc-font-num);
 }
-.bar-readout {
+.dc-value {
   display: grid;
   justify-items: end;
   gap: 4px;
 }
-.bar-value {
+.dc-number {
   font: 400 44px/0.9 var(--dc-font-display, var(--dc-font-num));
   letter-spacing: -0.02em;
+  white-space: nowrap;
 }
-.bar-readout-label {
+.dc-value-label {
   font: 11px/1 var(--dc-font-num);
   color: var(--dc-label);
   min-height: 1em;
   white-space: nowrap;
 }
-.bar-plot {
+.dc-plot {
+  position: relative;
   outline: none;
   overflow-x: auto;
   cursor: crosshair;
 }
-.bar-plot svg {
+.dc-plot svg {
   display: block;
   overflow: visible;
 }
-.bar-plot:focus-visible {
+.dc-plot:focus-visible {
   outline: 1px dashed currentColor;
   outline-offset: 6px;
 }
-.bar-tick,
-.bar-day {
+.dc-tick,
+.dc-label,
+.dc-reference text {
   font: 10px var(--dc-font-num);
   fill: var(--dc-label);
   font-variant-numeric: tabular-nums;
 }
-.bar-chart [data-active] .bar-day,
-.bar-chart [data-selected] .bar-day {
+.dc-reference text {
+  fill: currentColor;
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: var(--page-ground, Canvas);
+  stroke-width: 3px;
+}
+.dc-chart [data-active] .dc-label,
+.dc-chart [data-selected] .dc-label {
   fill: currentColor;
 }
-.dc .visually-hidden {
+/* No plot to show: loading, or nothing to draw. */
+.dc-state {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  color: var(--dc-label);
+  font-size: 13px;
+  cursor: default;
+}
+[data-loading] > .dc-state,
+[data-loading] .dc-state {
+  background: radial-gradient(circle, currentColor 1px, transparent 1.4px) 0 0 / 6px 6px;
+  opacity: 0.7;
+  mask-image: linear-gradient(100deg, #0003 35%, #000 50%, #0003 65%);
+  mask-size: 300% 100%;
+  animation: dc-loading 1.8s linear infinite;
+}
+@keyframes dc-loading {
+  from {
+    mask-position: 100% 0;
+  }
+  to {
+    mask-position: 0 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-loading] .dc-state {
+    animation: none;
+    mask-image: none;
+    opacity: 0.3;
+  }
+}
+.dc-hidden {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -77,7 +119,7 @@
   white-space: nowrap;
 }
 
-.line-value {
+.dc-marker-value {
   font: 600 11px var(--dc-font-num);
   fill: currentColor;
   font-variant-numeric: tabular-nums;
@@ -87,22 +129,19 @@
 }
 
 /* ── Forecast ─────────────────────────────────────────── */
-.forecast-chart {
-  width: 100%;
-}
-.forecast-chart .bar-caption {
+[data-chart='forecast'] .dc-caption {
   color: inherit;
   font-family: inherit;
 }
-.forecast-chart .bar-title {
+[data-chart='forecast'] .dc-title {
   color: var(--dc-label);
   font-size: 13px;
   font-weight: 500;
 }
-.forecast-chart .bar-plot {
+[data-chart='forecast'] .dc-plot {
   overflow: visible;
 }
-.forecast-answer {
+.dc-answer {
   display: block;
   margin-top: 8px;
   font-size: 22px;
@@ -111,54 +150,54 @@
   letter-spacing: -0.02em;
   text-wrap: balance;
 }
-.forecast-range {
+.dc-range {
   display: block;
   margin-top: 6px;
   color: var(--dc-label);
   font-size: 13px;
   line-height: 1.4;
 }
-.forecast-plot {
+.dc-forecast {
   position: relative;
   touch-action: pan-y;
 }
-.forecast-plot canvas {
+.dc-forecast canvas {
   position: absolute;
   image-rendering: pixelated;
 }
-.forecast-plot svg {
+.dc-forecast svg {
   position: relative;
 }
-.forecast-note,
-.forecast-value {
+.dc-forecast-note,
+.dc-forecast-value {
   font: 11px var(--dc-font-num);
   fill: var(--dc-label);
 }
-.forecast-value {
+.dc-forecast-value {
   font-weight: 600;
   fill: currentColor;
 }
-.forecast-day,
-.forecast-limit {
+.dc-forecast-day,
+.dc-forecast-limit {
   position: absolute;
   outline: none;
   user-select: none;
   -webkit-user-select: none;
 }
 /* 44px wide to the finger, 1px to the eye. */
-.forecast-day {
+.dc-forecast-day {
   top: 0;
   bottom: 0;
   width: 44px;
   margin-left: -22px;
   pointer-events: none;
 }
-.forecast-day[role='slider'] {
+.dc-forecast-day[role='slider'] {
   pointer-events: auto;
   cursor: ew-resize;
   touch-action: pan-y;
 }
-.forecast-day::before {
+.dc-forecast-day::before {
   content: '';
   position: absolute;
   left: 50%;
@@ -167,118 +206,113 @@
   border-left: 1px solid currentColor;
   opacity: 0.55;
 }
-.forecast-limit {
+.dc-forecast-limit {
   height: 28px;
   margin-top: -14px;
   pointer-events: none;
 }
-.forecast-limit::before {
+.dc-forecast-limit::before {
   content: '';
   position: absolute;
   inset: 50% 0 auto;
   border-top: 1px solid currentColor;
 }
-.forecast-limit[role='slider'] {
+.dc-forecast-limit[role='slider'] {
   pointer-events: auto;
   cursor: ns-resize;
   touch-action: pan-x;
 }
-.forecast-tag {
+.dc-forecast-tag {
   position: absolute;
   padding: 4px 8px;
   border-radius: 3px;
   font: 600 11px/1.3 var(--dc-font-num);
   white-space: nowrap;
 }
-.forecast-day .forecast-tag {
+.dc-forecast-day .dc-forecast-tag {
   bottom: 6px;
   left: 50%;
   transform: translateX(-50%);
   background: var(--page-ink, CanvasText);
   color: var(--page-ground, Canvas);
 }
-.forecast-limit .forecast-tag {
+.dc-forecast-limit .dc-forecast-tag {
   left: 0;
   top: 50%;
   transform: translateY(-50%);
 }
-[role='slider']:is(:hover, [data-dragging]) > .forecast-tag {
+[role='slider']:is(:hover, [data-dragging]) > .dc-forecast-tag {
   filter: brightness(1.1);
 }
-[role='slider']:focus-visible > .forecast-tag {
+[role='slider']:focus-visible > .dc-forecast-tag {
   outline: 2px solid currentColor;
   outline-offset: 2px;
 }
-.forecast-limit:focus-visible > .forecast-tag {
+.dc-forecast-limit:focus-visible > .dc-forecast-tag {
   outline-color: var(--page-ink, CanvasText);
-}
-/* A slot for the chart's height, with one line in it. */
-.forecast-empty {
-  display: grid;
-  place-items: center;
-  margin: 0;
-  color: var(--dc-label);
-  font-size: 13px;
 }
 /* M-8: the dust drops out, and the range is read from the words and the reading. */
 @media (forced-colors: active) {
-  .forecast-plot canvas {
+  .dc-forecast canvas {
     display: none;
   }
-  .forecast-tag {
+  .dc-forecast-tag {
     outline: 1px solid CanvasText;
   }
 }
 @media (max-width: 600px) {
-  .forecast-answer {
+  .dc-answer {
     font-size: 19px;
   }
 }
 
 /* ── Ranked bars ──────────────────────────────────────── */
-.ranked-chart,
-.donut-chart {
-  width: 100%;
+[data-chart='ranked'],
+[data-chart='donut'] {
   max-width: 560px;
 }
-.ranked-place {
+[data-chart='calendar'] {
+  width: fit-content;
+  max-width: 100%;
+}
+.dc-place {
   opacity: 0.7;
 }
 
-.look-mark {
+.dc-mark {
   transition: opacity 160ms ease-out;
 }
-.look-mark[data-dimmed] {
+.dc-mark[data-dimmed] {
   opacity: 0.45;
 }
 @media (prefers-reduced-motion: reduce) {
-  .look-mark {
+  .dc-mark {
     transition: none;
   }
 }
-.look-note {
+.dc-note {
   margin: 6px 0 0;
   color: var(--dc-label);
   font: 11px var(--dc-font-num);
 }
 
 /* ── Donut ────────────────────────────────────────────── */
-.donut-body {
+.dc-donut {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 28px;
 }
-.donut-body > svg {
+.dc-donut > svg {
   flex: none;
   max-width: 100%;
 }
-.donut-share {
+.dc-share {
   font: 500 24px var(--dc-font-num);
   fill: currentColor;
   font-variant-numeric: tabular-nums;
 }
-.donut-list {
+.dc-list {
   flex: 1 1 190px;
   margin: 0;
   padding: 0;
@@ -287,7 +321,7 @@
   color: var(--dc-label);
   font-variant-numeric: tabular-nums;
 }
-.donut-list li {
+.dc-list li {
   display: grid;
   grid-template-columns: 12px minmax(0, 1fr) auto 4ch;
   gap: 10px;
@@ -295,24 +329,24 @@
   padding: 8px 0;
   border-top: 1px solid var(--dc-grid);
 }
-.donut-list li:first-child {
+.dc-list li:first-child {
   border-top: 0;
 }
-.donut-list svg {
+.dc-list svg {
   display: block;
 }
-.donut-list span:nth-of-type(1) {
+.dc-list span:nth-of-type(1) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   line-height: 1.3;
 }
-.donut-list span:last-child {
+.dc-list span:last-child {
   text-align: right;
 }
-.donut-list :is([data-active], [data-selected]) {
+.dc-list :is([data-active], [data-selected]) {
   color: inherit;
 }
-.donut-list li:is([data-active], [data-selected]) > span {
+.dc-list li:is([data-active], [data-selected]) > span {
   color: var(--page-ink, CanvasText);
 }

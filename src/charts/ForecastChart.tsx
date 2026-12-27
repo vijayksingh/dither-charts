@@ -1,20 +1,22 @@
-import {useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode} from 'react';
+import {forwardRef, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactElement, type ReactNode, type Ref, type RefAttributes} from 'react';
+import {read, type Accessor, type Day} from '../accessor';
 import {useCursor} from '../behaviour/cursor';
-import {Frame, YGrid} from '../chrome/Frame';
+import {ChartRoot, PlotScaleProvider, useChartId, useRamps, YGrid, type ChartProps} from '../chart';
+import {useOnLight} from '../appearance';
 import {currentTick, onFrame} from '../clock';
-import {addDays, dayMonth, dayMonthLong, dayOf, monthName} from '../dates';
+import {addDays, datesIn, dayKey, dayOf} from '../dates';
 import {DUST, paintDust, rgbOf} from '../dust';
-import {MotionModeContext, useMotionMode, type MotionMode} from '../engine/motion-mode';
+import {MotionModeContext, useMotionMode} from '../engine/motion-mode';
 import {useTravel} from '../engine/travel';
 import {chanceAt, firstDayBy, forecastFrom, lerpAt, MIN_HISTORY, Z80, type Forecast} from '../forecast';
 import {ditherLine} from '../material/dither';
 import {defsPrefix, useMissingDefs} from '../material/defs';
 import {usePaint} from '../material/paint';
-import {ramp as rampOf, SIGNAL} from '../material/ramp';
 import {solidLine} from '../material/solid';
-import {REST_STATE, type Mark, type Material, type PaintContext} from '../material/types';
-import type {PaletteName} from '../palettes';
+import {REST_STATE, type Mark, type PaintContext} from '../material/types';
 import {linearScale} from '../scales';
+import {useWidth} from '../use-width';
+import {Area, lowSunrise, uprightBlock, usePicture, type ChartVariant, type Picture} from './looks';
 
 /* ─────────────────────────────────────────────────────────
  * FORECAST CHART (demo/prototypes/forecast.html, owner's pick)
@@ -45,89 +47,54 @@ const LAYOUT = {
 const FOLLOW = 0.045;
 const MAX_LIMIT = 0.975; // of the scale's top, so the limit's tag stays on the plot
 
-export interface ForecastChartProps<T> {
+const PITCH = 2;
+
+export interface ForecastChartProps<T> extends ChartProps<T> {
   /** One datum per day, in order, with no gaps. At least two weeks of days. */
   data: readonly T[];
-  /** Date key: a Date, a timestamp, or 'YYYY-MM-DD'. */
-  x: keyof T;
-  /** Value key. */
-  y: keyof T;
-  title: string;
-  unit?: string;
+  /** Each day: a Date, a timestamp or 'YYYY-MM-DD'. */
+  x: Accessor<T, Day>;
+  /** Each day's value. */
+  y: Accessor<T, number>;
   /** Days to forecast past the last datum. */
   horizon?: number;
-  /** A value the forecast may reach. Leave it out for a forecast without one. With `limit` and no `onLimitChange` the line is fixed. */
+  /** A value the forecast may reach. Pass it with `onLimitChange` to control it, or alone to fix it. Leave both limits out for a forecast without one. */
   limit?: number;
   defaultLimit?: number;
   onLimitChange?: (limit: number) => void;
   /** What the limit is, on its tag: "500 GB limit". */
   limitLabel?: string;
-  /** The index of the day to forecast from; defaults to the last. */
-  from?: number;
-  defaultFrom?: number;
-  onFromChange?: (index: number) => void;
+  /** The day to forecast from, as 'YYYY-MM-DD'. The default is the last. */
+  from?: string;
+  defaultFrom?: string;
+  onFromChange?: (day: string, datum: T) => void;
+  /** How the known days are drawn. `shaded` is the plain material. */
+  variant?: ChartVariant;
+  /** The picture behind a `window`: brightness 0..1 at (u, v), both 0..1 from the top left. Define it outside your component. */
+  picture?: Picture;
   /** The plot's height in px. */
   height?: number;
-  material?: Material<any, any>;
-  palette?: PaletteName;
-  pitch?: number;
-  motion?: MotionMode;
-}
-
-export function ForecastChart<T>(props: ForecastChartProps<T>) {
-  return (
-    <MotionModeContext.Provider value={props.motion ?? 'auto'}>
-      {props.data.length < 2 ? <TooFewDays {...props} /> : <ForecastPlot {...props} />}
-    </MotionModeContext.Provider>
-  );
-}
-
-/** One day has no change to learn from, so there is nothing to forecast or draw. */
-function TooFewDays<T>({data, y, title, unit = '', height = 280, material = ditherLine}: ForecastChartProps<T>) {
-  const value = data.length ? Number(data[0][y]) : 0;
-  return (
-    <Frame title={title} material={material.name} kind="forecast" readout={{value, digits: String(Math.round(value)).length, label: unit}} plotProps={{}} keys="" live="">
-      <p className="forecast-empty" style={{height}}>
-        A forecast needs at least two days.
-      </p>
-    </Frame>
-  );
 }
 
 /** The canvas must land in the same frame as the SVG beside it; the server has no canvas. */
 const useBeforePaint = typeof document === 'undefined' ? useEffect : useLayoutEffect;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
-/** Is this text colour dark, so the page behind it is light? Any CSS colour, read back as pixels. */
-const inkIsDark = /* @__PURE__ */ (() => {
-  const known = new Map<string, boolean>();
-  return (color: string) => {
-    let dark = known.get(color);
-    if (dark === undefined) {
-      const c = document.createElement('canvas').getContext('2d');
-      if (!c) return false;
-      c.fillStyle = color;
-      c.fillRect(0, 0, 1, 1);
-      const [r, g, b] = c.getImageData(0, 0, 1, 1).data;
-      known.set(color, (dark = 0.299 * r + 0.587 * g + 0.114 * b < 128));
-    }
-    return dark;
-  };
-})();
-
-function ForecastPlot<T>({data, x, y, title, unit = '', horizon = 75, limit: limitProp, defaultLimit, onLimitChange, limitLabel = 'limit', from: fromProp, defaultFrom, onFromChange, height = 280, material = ditherLine, palette = 'tide', pitch = 2}: ForecastChartProps<T>) {
-  const id = 'dc' + useId().replace(/[^a-zA-Z0-9]/g, '');
+function ForecastPlot<T>({data, x, y, title, caption, unit = '', format, locale = 'en-GB', variant = 'halftone', picture = lowSunrise, horizon = 75, limit: limitProp, defaultLimit, onLimitChange, limitLabel = 'limit', from: fromKey, defaultFrom, onFromChange, height = 280, material = ditherLine, palette = 'tide', selectedPalette, motion: _motion, appearance, loading = false, empty = 'A forecast needs at least two days.', figureRef, ...dom}: ForecastChartProps<T> & {figureRef: Ref<HTMLElement>}) {
+  const id = useChartId();
+  const [onLight, look_] = useOnLight(appearance);
   const reduced = useMotionMode() === 'reduced';
-  const ramp = useMemo(() => rampOf(palette), [palette]);
-  const signal = useMemo(() => rampOf(SIGNAL[palette]), [palette]);
-  const ownDefs = useMissingDefs(material, [ramp, signal], pitch);
+  const [ramp, signal] = useRamps(onLight, palette, selectedPalette);
+  const ownDefs = useMissingDefs(material, [ramp, signal], PITCH);
+  const enough = data.length >= 2;
+  const {month: monthName, dayMonth, dayMonthLong} = datesIn(locale);
 
   /* ── Data and its scale ───────────────────────────────── */
   const last = Math.max(0, data.length - 1);
   const first = Math.min(MIN_HISTORY, last);
   const end = last + Math.max(1, Math.round(horizon));
-  const values = useMemo(() => data.map((d) => Number(d[y])), [data, y]);
-  const start = useMemo(() => dayOf(data[0]?.[x] ?? new Date()), [data, x]);
+  const values = useMemo(() => (data.length ? data.map((d, i) => Number(read(y, d, i))) : [0]), [data, y]);
+  const start = useMemo(() => dayOf(data.length ? read(x, data[0], 0) : new Date()), [data, x]);
   const forecast = useMemo(() => {
     const made = new Map<number, Forecast>();
     const weekend = (i: number) => (start.getDay() + i) % 7 % 6 === 0;
@@ -138,7 +105,7 @@ function ForecastPlot<T>({data, x, y, title, unit = '', horizon = 75, limit: lim
     };
   }, [values, start, end]);
 
-  const grain = material.grain ?? pitch;
+  const grain = material.grain ?? PITCH;
   const {axisWidth, headroom, foot} = LAYOUT;
   const plotHeight = Math.max(8, Math.round(height / 8)) * 8;
   const base = headroom + plotHeight;
@@ -155,7 +122,9 @@ function ForecastPlot<T>({data, x, y, title, unit = '', horizon = 75, limit: lim
   const decimals = Math.max(0, -Math.floor(Math.log10(limitStep) + 1e-9));
 
   /* ── The two controls ─────────────────────────────────── */
-  const [ownFrom, setOwnFrom] = useState<number | null>(defaultFrom ?? null);
+  const indexOf = (key: string | undefined) => (key === undefined ? undefined : Math.round((+dayOf(key) - +start) / 864e5));
+  const fromProp = indexOf(fromKey);
+  const [ownFrom, setOwnFrom] = useState<number | null>(() => indexOf(defaultFrom) ?? null);
   const day = clamp(Math.round(fromProp ?? ownFrom ?? last), first, last);
   const dayMoves = (fromProp === undefined || !!onFromChange) && first < last;
   const setDay = (next: number) => {
@@ -163,7 +132,7 @@ function ForecastPlot<T>({data, x, y, title, unit = '', horizon = 75, limit: lim
     const d = clamp(Math.round(next), first, last);
     if (d === day) return;
     if (fromProp === undefined) setOwnFrom(d === last ? null : d);
-    onFromChange?.(d);
+    onFromChange?.(dayKey(addDays(start, d)), data[d]);
   };
   const [ownLimit, setOwnLimit] = useState(defaultLimit);
   const limit = limitProp ?? ownLimit;
@@ -180,19 +149,9 @@ function ForecastPlot<T>({data, x, y, title, unit = '', horizon = 75, limit: lim
   const [dragging, setDragging] = useState<'day' | 'limit' | null>(null);
 
   /* ── Size ─────────────────────────────────────────────── */
-  const box = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement | null>(null);
+  const [boxRef, measured] = useWidth<HTMLDivElement>(640);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [measured, setMeasured] = useState(640);
-  useBeforePaint(() => {
-    const el = box.current;
-    if (!el) return;
-    const read = () => setMeasured(el.clientWidth);
-    read();
-    if (typeof ResizeObserver === 'undefined') return;
-    const watch = new ResizeObserver(read);
-    watch.observe(el);
-    return () => watch.disconnect();
-  }, []);
   const plotWidth = Math.floor((Math.max(LAYOUT.minWidth, measured) - axisWidth) / 8) * 8;
   const width = axisWidth + plotWidth;
   const cols = Math.ceil(plotWidth / grain);
@@ -238,19 +197,6 @@ function ForecastPlot<T>({data, x, y, title, unit = '', horizon = 75, limit: lim
     return stop;
   }, [day, limit, end, top, cols, reduced, shown]);
 
-  // The canvas holds painted colours, not CSS ones, so a theme switch has to repaint it.
-  useEffect(() => {
-    if (typeof MutationObserver === 'undefined' || typeof matchMedia !== 'function') return;
-    const watch = new MutationObserver(redraw);
-    for (const el of [document.documentElement, document.body]) watch.observe(el, {attributes: true, attributeFilter: ['class', 'style', 'data-theme']});
-    const scheme = matchMedia('(prefers-color-scheme: dark)');
-    scheme.addEventListener('change', redraw);
-    return () => {
-      watch.disconnect();
-      scheme.removeEventListener('change', redraw);
-    };
-  }, []);
-
   /* ── Known: the material's own area, ending at the day ─── */
   const targets = values.map((v) => scale(v));
   const ys = useTravel(targets, {config: material.motion.travel, enter: base, rising: (a, b) => b < a});
@@ -258,7 +204,7 @@ function ForecastPlot<T>({data, x, y, title, unit = '', horizon = 75, limit: lim
   const at = Math.min(shown.day, last);
   const tip = px(at);
   // A material with a grid of its own is sampled at its cells' centres; the others end exactly on the day.
-  const coarse = grain > pitch;
+  const coarse = grain > PITCH;
   const count = Math.max(1, Math.round((tip - axisWidth) / (coarse ? grain : LAYOUT.sample)));
   const pts = Array.from({length: coarse ? count : count + 1}, (_, k) => {
     const sx = coarse ? axisWidth + (k + 0.5) * grain : axisWidth + ((tip - axisWidth) * k) / count;
@@ -268,7 +214,7 @@ function ForecastPlot<T>({data, x, y, title, unit = '', horizon = 75, limit: lim
   const line = pts.map(([sx, sy], i) => `${i ? 'L' : 'M'}${sx} ${sy}`).join('');
   const area = `${line}L${pts[pts.length - 1][0]} ${base}L${pts[0][0]} ${base}Z`;
   const crest = Math.min(...pts.map((p) => p[1]));
-  const bounds = {x: axisWidth, y: crest, width: edge - axisWidth, height: base - crest, base, index: 0, series: String(y), value: 0, points: pts};
+  const bounds = {x: axisWidth, y: crest, width: edge - axisWidth, height: base - crest, base, index: 0, series: 'y', value: 0, points: pts};
   const marks: Mark[] = [
     {...bounds, id: `${id}-area`, kind: 'area', path: area},
     {...bounds, id: `${id}-stroke`, kind: 'stroke', path: line},
@@ -277,17 +223,20 @@ function ForecastPlot<T>({data, x, y, title, unit = '', horizon = 75, limit: lim
   const near = active === null || active > day ? null : clamp(Math.round(((px(active) - pts[0][0]) / Math.max(1, edge - axisWidth)) * count), 0, pts.length - 1);
   const ctx: Omit<PaintContext, 'dt'> = {
     id,
-    pitch,
+    pitch: PITCH,
     ramp,
     signal,
-    defs: (r) => defsPrefix(material, r, pitch),
+    defs: (r) => defsPrefix(material, r, PITCH),
     plot: {x: axisWidth, y: headroom, width: plotWidth, height: plotHeight},
     tick: currentTick(),
     reduced,
     pointer: near === null || focused ? null : {x: pts[near][0], y: pts[near][1]},
     cursor: {active: near, selected: null, focused},
   };
-  const painted = usePaint(material, marks, marks.map(() => REST_STATE), ctx, solidLine);
+  const shaded = variant === 'shaded';
+  const painted = usePaint(material, shaded ? marks : [], shaded ? marks.map(() => REST_STATE) : [], ctx, solidLine);
+  const own = usePicture(variant === 'window', onLight, picture, ramp, material.name, plotWidth, plotHeight);
+  const block = variant === 'counted' ? uprightBlock(top, plotHeight) : 1;
 
   /* ── Unknown: dust ────────────────────────────────────── */
   useBeforePaint(() => {
@@ -296,8 +245,7 @@ function ForecastPlot<T>({data, x, y, title, unit = '', horizon = 75, limit: lim
     if (!el || !g || !cols || !rows) return;
     const image = g.createImageData(cols, rows);
     // Dense dust stands out from the page: brighter on a dark one, deeper on a light one.
-    const light = inkIsDark(getComputedStyle(el).color);
-    const tones = (r: typeof ramp) => [rgbOf(r.body), rgbOf(light ? r.shadow : r.light)] as const;
+    const tones = (r: typeof ramp) => [rgbOf(r.rise[1]), rgbOf(r.rise[2])] as const;
     paintDust({
       image,
       dayAt: (c) => indexAt(axisWidth + (c + 0.5) * grain),
@@ -323,8 +271,12 @@ function ForecastPlot<T>({data, x, y, title, unit = '', horizon = 75, limit: lim
   /* ── Words ────────────────────────────────────────────── */
   const named = (text: string) => `${text}${unit && ` ${unit}`}`;
   // A known value or a limit is exact; a guess is rounded to what it can claim.
-  const say = (v: number) => named(v.toLocaleString('en-GB', {maximumFractionDigits: decimals}));
-  const guess = (v: number) => Number(Math.max(0, v).toPrecision(3)).toLocaleString('en-GB');
+  const write = (v: number) => (format ? format(v) : v.toLocaleString(locale, {maximumFractionDigits: decimals}));
+  const say = (v: number) => named(write(v));
+  const guess = (v: number) => {
+    const rounded = Number(Math.max(0, v).toPrecision(3));
+    return format ? format(rounded) : rounded.toLocaleString(locale);
+  };
   const span = (lo: number, hi: number) => named(`${guess(lo)}–${guess(hi)}`);
   const date = (i: number) => addDays(start, i);
   const f = forecast(day);
@@ -332,29 +284,29 @@ function ForecastPlot<T>({data, x, y, title, unit = '', horizon = 75, limit: lim
   let answer: string;
   let detail: string;
   if (limit === undefined) {
-    answer = `Around ${named(guess(f.mean[end]))} by ${dayMonthLong.format(date(end))}`;
+    answer = `Around ${named(guess(f.mean[end]))} by ${dayMonthLong(date(end))}`;
     detail = `Most likely ${span(...rangeOf(end))}`;
   } else if (values[day] >= limit) {
     answer = `Already at ${say(limit)}`;
-    detail = `${say(values[day])} on ${dayMonth.format(date(day))}`;
+    detail = `${say(values[day])} on ${dayMonth(date(day))}`;
   } else {
     const [early, mid, late] = [0.1, 0.5, 0.9].map((p) => firstDayBy(f, day, limit, p));
-    answer = mid ? `Reaches ${say(limit)} around ${dayMonthLong.format(date(mid))}` : `Probably under ${say(limit)} until ${dayMonthLong.format(date(end))}`;
+    answer = mid ? `Reaches ${say(limit)} around ${dayMonthLong(date(mid))}` : `Probably under ${say(limit)} until ${dayMonthLong(date(end))}`;
     detail = !early
       ? 'Less than a 1 in 10 chance'
       : !mid
-        ? `A 1 in 10 chance by ${dayMonth.format(date(early))}`
+        ? `A 1 in 10 chance by ${dayMonth(date(early))}`
         : late
-        ? `Most likely between ${dayMonth.format(date(early))} and ${dayMonth.format(date(late))}`
-        : `Could be as early as ${dayMonth.format(date(early))}, or after ${dayMonth.format(date(end))}`;
+        ? `Most likely between ${dayMonth(date(early))} and ${dayMonth(date(late))}`
+        : `Could be as early as ${dayMonth(date(early))}, or after ${dayMonth(date(end))}`;
   }
   const chance = (i: number) => {
     const p = Math.round(chanceAt(f, i, limit!) * 100);
     return `${p < 1 ? 'under 1' : p > 99 ? 'over 99' : p}% chance it’s past`;
   };
   const reading = (i: number): string[] => {
-    if (i <= day) return [dayMonth.format(date(i)), say(values[i])];
-    const range = [dayMonth.format(date(i)), span(...rangeOf(i))];
+    if (i <= day) return [dayMonth(date(i)), say(values[i])];
+    const range = [dayMonth(date(i)), span(...rangeOf(i))];
     if (i <= last) return [...range, `it was ${say(values[i])}`];
     return limit === undefined ? range : [...range, chance(i)];
   };
@@ -364,7 +316,7 @@ function ForecastPlot<T>({data, x, y, title, unit = '', horizon = 75, limit: lim
     const b = box.current!.getBoundingClientRect();
     return [e.clientX - b.left, e.clientY - b.top] as const;
   };
-  const read = (e: PointerEvent) => {
+  const read_ = (e: PointerEvent) => {
     if (dragging) return;
     const [lx, ly] = local(e);
     const i = Math.round(indexAt(lx));
@@ -409,7 +361,7 @@ function ForecastPlot<T>({data, x, y, title, unit = '', horizon = 75, limit: lim
     if (byMonth ? d.getDate() !== 1 : d.getDay() !== 1) continue;
     const dx = px(i);
     if (dx > width - 24 || dx - (dates[dates.length - 1]?.x ?? -Infinity) < LAYOUT.labelGap) continue;
-    dates.push({x: dx, label: (byMonth ? monthName : dayMonth).format(d)});
+    dates.push({x: dx, label: (byMonth ? monthName : dayMonth)(d)});
   }
 
   let hud: ReactNode = null;
@@ -437,7 +389,7 @@ function ForecastPlot<T>({data, x, y, title, unit = '', horizon = 75, limit: lim
         {/* Words get a plain ground: dust and text never share a pixel. */}
         <rect x={bx} y={ty - 15} width={wide} height={lines.length * 14 + 10} rx={3} fill="var(--page-ground, Canvas)" />
         {lines.map((l, k) => (
-          <text key={k} x={flip ? bx + wide - 8 : bx + 8} y={ty + k * 14} textAnchor={flip ? 'end' : 'start'} className={k === 1 ? 'forecast-value' : 'forecast-note'}>
+          <text key={k} x={flip ? bx + wide - 8 : bx + 8} y={ty + k * 14} textAnchor={flip ? 'end' : 'start'} className={k === 1 ? 'dc-forecast-value' : 'dc-forecast-note'}>
             {l}
           </text>
         ))}
@@ -447,35 +399,55 @@ function ForecastPlot<T>({data, x, y, title, unit = '', horizon = 75, limit: lim
   const shownDay = active !== null && active <= day ? active : day;
 
   return (
-    <Frame
-      title={title}
-      caption={
-        <>
-          <strong className="forecast-answer">{answer}</strong>
-          <span className="forecast-range">{detail}</span>
-        </>
-      }
-      material={material.name}
+    <ChartRoot
+      {...dom}
+      figureRef={figureRef}
       kind="forecast"
-      readout={{value: values[shownDay], digits: String(Math.floor(top)).length + decimals, decimals, label: `${unit} on ${dayMonth.format(date(shownDay))}`.trim()}}
-      plotProps={plotProps}
-      keys={dayMoves ? 'Use arrow keys to read any day, Enter to forecast from it.' : 'Use arrow keys to read any day.'}
-      live={active !== null ? reading(active).join(', ') : `${answer}. ${detail}.`}
-    >
-      <div ref={box} className="forecast-plot" style={{height: base + foot}} onPointerMove={read}>
+      variant={variant}
+      material={material.name}
+      state={{
+        id,
+        look: look_,
+        title,
+        caption: caption ?? (
+          <>
+            <strong className="dc-answer">{answer}</strong>
+            <span className="dc-range">{detail}</span>
+          </>
+        ),
+        format,
+        reading: {value: values[shownDay], digits: String(Math.floor(top)).length + decimals, decimals, label: `${unit} on ${dayMonth(date(shownDay))}`.trim()},
+        keys: dayMoves ? 'Use arrow keys to read any day, Enter to forecast from it.' : 'Use arrow keys to read any day.',
+        live: !enough ? '' : active !== null ? reading(active).join(', ') : `${answer}. ${detail}.`,
+        note: block > 1 ? `1 layer = ${block} ${unit}`.trim() : undefined,
+        height: base + foot,
+        loading,
+        nothing: enough ? null : empty,
+        plotProps,
+        plot: ({grid, axes, children}) => (
+      <div
+        ref={(el) => {
+          box.current = el;
+          boxRef(el);
+        }}
+        className="dc-forecast"
+        style={{height: base + foot}}
+        onPointerMove={read_}
+      >
         <canvas ref={canvas} width={cols} height={rows} aria-hidden style={{left: axisWidth, top: headroom, width: cols * grain, height: rows * grain}} />
         <svg width={width} height={base + foot} shapeRendering="crispEdges" aria-hidden onClick={press}>
-          {ownDefs}
-          <YGrid scale={scale} x={axisWidth} width={plotWidth} />
-          {dates.map((d) => (
+          {shaded && ownDefs}
+          <YGrid scale={scale} x={axisWidth} width={plotWidth} grid={grid} axes={axes} say={write} />
+          {axes && dates.map((d) => (
             <g key={d.x}>
               <rect x={Math.round(d.x)} y={base} width={1} height={4} fill="var(--dc-rule)" />
-              <text x={d.x} y={base + 16} className="bar-tick">
+              <text x={d.x} y={base + 16} className="dc-tick">
                 {d.label}
               </text>
             </g>
           ))}
           <g shapeRendering="auto">{painted}</g>
+          {!shaded && <Area id={id} variant={variant} plot={ctx.plot} ramp={ramp} signal={signal} material={material.name} points={pts} area={area} line={line} base={base} step={pts.length > 1 ? pts[1][0] - pts[0][0] : 1} active={null} selected={null} domain={top} src={own} other="" />}
           {day < last && (
             <g fill="none" strokeLinejoin="round" shapeRendering="auto" data-dc-happened>
               {[
@@ -486,12 +458,13 @@ function ForecastPlot<T>({data, x, y, title, unit = '', horizon = 75, limit: lim
               ))}
             </g>
           )}
+          <PlotScaleProvider value={{scale, along: 'up', box: {x: axisWidth, y: headroom, width: plotWidth, height: plotHeight}, signal}}>{children}</PlotScaleProvider>
           {hud}
         </svg>
         {limit !== undefined && (
           <div
-            className="forecast-limit"
-            style={{left: axisWidth, width: plotWidth, top: scale(shown.limit), color: `color-mix(in oklab, ${signal.light} 60%, var(--page-ink, CanvasText))`}}
+            className="dc-forecast-limit"
+            style={{left: axisWidth, width: plotWidth, top: scale(shown.limit), color: signal.rise[2]}}
             {...(limitMoves && {
               ...slider('limit', (_, ly) => setLimit(((base - ly) / plotHeight) * top), {
                 ArrowUp: (n) => setLimit(limit + n * limitStep),
@@ -501,7 +474,7 @@ function ForecastPlot<T>({data, x, y, title, unit = '', horizon = 75, limit: lim
                 Home: () => setLimit(0),
                 End: () => setLimit(top),
               }),
-              'aria-label': `${title}: ${limitLabel}`,
+              'aria-label': `${title ?? 'Forecast'}: ${limitLabel}`,
               'aria-orientation': 'vertical' as const,
               'aria-valuemin': limitStep,
               'aria-valuemax': top * MAX_LIMIT,
@@ -509,13 +482,13 @@ function ForecastPlot<T>({data, x, y, title, unit = '', horizon = 75, limit: lim
               'aria-valuetext': say(limit),
             })}
           >
-            <span className="forecast-tag" style={{background: signal.light, color: signal.deep}}>
+            <span className="dc-forecast-tag" style={{background: signal.rise[2], color: onLight ? '#fff' : signal.deep}}>
               {say(limit)} {limitLabel}
             </span>
           </div>
         )}
         <div
-          className="forecast-day"
+          className="dc-forecast-day"
           style={{left: tip}}
           {...(dayMoves && {
             ...slider('day', (lx) => setDay(indexAt(lx)), {
@@ -526,16 +499,27 @@ function ForecastPlot<T>({data, x, y, title, unit = '', horizon = 75, limit: lim
               Home: () => setDay(first),
               End: () => setDay(last),
             }),
-            'aria-label': `${title}: forecast from`,
+            'aria-label': `${title ?? 'Forecast'}: forecast from`,
             'aria-valuemin': first,
             'aria-valuemax': last,
             'aria-valuenow': day,
-            'aria-valuetext': dayMonthLong.format(date(day)),
+            'aria-valuetext': dayMonthLong(date(day)),
           })}
         >
-          <span className="forecast-tag">{dayMonth.format(date(day))}</span>
+          <span className="dc-forecast-tag">{dayMonth(date(day))}</span>
         </div>
       </div>
-    </Frame>
+        ),
+      }}
+    />
   );
 }
+
+/** Known days, then a cloud of dust that is dense where a value is likely. */
+export const ForecastChart = /* @__PURE__ */ forwardRef(function ForecastChart<T>(props: ForecastChartProps<T>, ref: Ref<HTMLElement>) {
+  return (
+    <MotionModeContext.Provider value={props.motion ?? 'auto'}>
+      <ForecastPlot {...props} figureRef={ref} />
+    </MotionModeContext.Provider>
+  );
+}) as <T>(props: ForecastChartProps<T> & RefAttributes<HTMLElement>) => ReactElement | null;

@@ -1,13 +1,16 @@
-import {useEffect, useLayoutEffect, useRef, useState} from 'react';
+import {useEffect, useLayoutEffect, useState} from 'react';
 
 const useBeforePaint = typeof document === 'undefined' ? useEffect : useLayoutEffect;
 
-/** The width a chart has been given, measured before paint. `fallback` is used on the server and before the first read. */
+/**
+ * The width an element has been given, measured before paint. Pass the first
+ * item as its `ref`: a plot may mount late, after loading. `fallback` is used
+ * on the server and before the first read.
+ */
 export function useWidth<E extends HTMLElement>(fallback: number) {
-  const ref = useRef<E>(null);
+  const [el, ref] = useState<E | null>(null);
   const [width, setWidth] = useState(fallback);
   useBeforePaint(() => {
-    const el = ref.current;
     if (!el) return;
     const read = () => {
       const w = el.clientWidth;
@@ -18,6 +21,6 @@ export function useWidth<E extends HTMLElement>(fallback: number) {
     const watch = new ResizeObserver(read);
     watch.observe(el);
     return () => watch.disconnect();
-  }, []);
+  }, [el]);
   return [ref, width] as const;
 }

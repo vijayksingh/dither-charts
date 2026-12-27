@@ -10,6 +10,27 @@ export function dayOf(v: unknown): Date {
 
 export const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 
-export const monthName = /* @__PURE__ */ new Intl.DateTimeFormat('en-GB', {month: 'short'});
-export const dayMonth = /* @__PURE__ */ new Intl.DateTimeFormat('en-GB', {day: 'numeric', month: 'short'});
-export const dayMonthLong = /* @__PURE__ */ new Intl.DateTimeFormat('en-GB', {day: 'numeric', month: 'long'});
+/** A day's key, whatever form its date came in: 'YYYY-MM-DD'. */
+export const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+const made = /* @__PURE__ */ new Map<string, ReturnType<typeof make>>();
+function make(locale: string) {
+  const of = (options: Intl.DateTimeFormatOptions) => {
+    const f = new Intl.DateTimeFormat(locale, options);
+    return (d: Date) => f.format(d);
+  };
+  return {
+    month: of({month: 'short'}),
+    dayMonth: of({day: 'numeric', month: 'short'}),
+    dayMonthLong: of({day: 'numeric', month: 'long'}),
+    weekday: of({weekday: 'short'}),
+    short: of({weekday: 'short', day: 'numeric', month: 'short'}),
+    long: of({weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'}),
+  };
+}
+/** The date labels of one locale. */
+export function datesIn(locale: string) {
+  let f = made.get(locale);
+  if (!f) made.set(locale, (f = make(locale)));
+  return f;
+}

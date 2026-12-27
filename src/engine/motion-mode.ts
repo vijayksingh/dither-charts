@@ -7,7 +7,7 @@ import {createContext, useContext, useSyncExternalStore} from 'react';
  */
 export type MotionMode = 'auto' | 'full' | 'reduced';
 
-export const MotionModeContext = createContext<MotionMode>('auto');
+export const MotionModeContext = /* @__PURE__ */ createContext<MotionMode>('auto');
 
 const QUERY = '(prefers-reduced-motion: reduce)';
 

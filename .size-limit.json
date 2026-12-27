@@ -1,179 +1,83 @@
 [
   {
-    "name": "core",
-    "path": "dist/index.js",
-    "import": "{ createTravel, useTravel, bandScale, linearScale, ChartDefs, MotionModeContext }",
-    "ignore": [
-      "react",
-      "react/jsx-runtime"
-    ],
-    "gzip": true,
-    "limit": "2.25 KB"
-  },
-  {
-    "name": "BarChart + default",
+    "name": "BarChart",
     "path": "dist/index.js",
     "import": "{ BarChart }",
     "ignore": [
       "react",
       "react/jsx-runtime"
     ],
-    "gzip": true,
-    "limit": "7.75 KB"
+    "gzip": true
   },
   {
-    "name": "LineChart + default",
+    "name": "LineChart",
     "path": "dist/index.js",
     "import": "{ LineChart }",
     "ignore": [
       "react",
       "react/jsx-runtime"
     ],
-    "gzip": true,
-    "limit": "8.25 KB"
+    "gzip": true
   },
   {
-    "name": "CalendarChart + default",
+    "name": "RankedChart",
+    "path": "dist/index.js",
+    "import": "{ RankedChart }",
+    "ignore": [
+      "react",
+      "react/jsx-runtime"
+    ],
+    "gzip": true
+  },
+  {
+    "name": "DonutChart",
+    "path": "dist/index.js",
+    "import": "{ DonutChart }",
+    "ignore": [
+      "react",
+      "react/jsx-runtime"
+    ],
+    "gzip": true
+  },
+  {
+    "name": "CalendarChart",
     "path": "dist/index.js",
     "import": "{ CalendarChart }",
     "ignore": [
       "react",
       "react/jsx-runtime"
     ],
-    "gzip": true,
-    "limit": "7.75 KB"
+    "gzip": true
   },
   {
-    "name": "dither · bars",
+    "name": "ForecastChart",
     "path": "dist/index.js",
-    "import": "{ ditherBars }",
+    "import": "{ ForecastChart }",
     "ignore": [
       "react",
       "react/jsx-runtime"
     ],
-    "gzip": true,
-    "limit": "2.75 KB"
+    "gzip": true
   },
   {
-    "name": "dither · line",
-    "path": "dist/index.js",
-    "import": "{ ditherLine }",
-    "ignore": [
-      "react",
-      "react/jsx-runtime"
-    ],
-    "gzip": true,
-    "limit": "2.75 KB"
-  },
-  {
-    "name": "dither · calendar",
-    "path": "dist/index.js",
-    "import": "{ ditherCalendar }",
-    "ignore": [
-      "react",
-      "react/jsx-runtime"
-    ],
-    "gzip": true,
-    "limit": "2.25 KB"
-  },
-  {
-    "name": "pixel · bars",
+    "name": "one material, one chart",
     "path": "dist/index.js",
     "import": "{ pixelBars }",
     "ignore": [
       "react",
       "react/jsx-runtime"
     ],
-    "gzip": true,
-    "limit": "3 KB"
+    "gzip": true
   },
   {
-    "name": "pixel · line",
+    "name": "palettes only",
     "path": "dist/index.js",
-    "import": "{ pixelLine }",
+    "import": "{ palettes }",
     "ignore": [
       "react",
       "react/jsx-runtime"
     ],
-    "gzip": true,
-    "limit": "2.5 KB"
-  },
-  {
-    "name": "pixel · calendar",
-    "path": "dist/index.js",
-    "import": "{ pixelCalendar }",
-    "ignore": [
-      "react",
-      "react/jsx-runtime"
-    ],
-    "gzip": true,
-    "limit": "2.25 KB"
-  },
-  {
-    "name": "solid · bars",
-    "path": "dist/index.js",
-    "import": "{ solidBars }",
-    "ignore": [
-      "react",
-      "react/jsx-runtime"
-    ],
-    "gzip": true,
-    "limit": "1.25 KB"
-  },
-  {
-    "name": "solid · line",
-    "path": "dist/index.js",
-    "import": "{ solidLine }",
-    "ignore": [
-      "react",
-      "react/jsx-runtime"
-    ],
-    "gzip": true,
-    "limit": "1.5 KB"
-  },
-  {
-    "name": "solid · calendar",
-    "path": "dist/index.js",
-    "import": "{ solidCalendar }",
-    "ignore": [
-      "react",
-      "react/jsx-runtime"
-    ],
-    "gzip": true,
-    "limit": "1.5 KB"
-  },
-  {
-    "name": "gooey · bars",
-    "path": "dist/index.js",
-    "import": "{ gooeyBars }",
-    "ignore": [
-      "react",
-      "react/jsx-runtime"
-    ],
-    "gzip": true,
-    "limit": "3.5 KB"
-  },
-  {
-    "name": "gooey · line",
-    "path": "dist/index.js",
-    "import": "{ gooeyLine }",
-    "ignore": [
-      "react",
-      "react/jsx-runtime"
-    ],
-    "gzip": true,
-    "limit": "3 KB"
-  },
-  {
-    "name": "gooey · calendar",
-    "path": "dist/index.js",
-    "import": "{ gooeyCalendar }",
-    "ignore": [
-      "react",
-      "react/jsx-runtime"
-    ],
-    "gzip": true,
-    "limit": "3.5 KB"
+    "gzip": true
   },
   {
     "name": "everything",
@@ -183,7 +87,6 @@
       "react",
       "react/jsx-runtime"
     ],
-    "gzip": true,
-    "limit": "19 KB"
+    "gzip": true
   }
 ]

@@ -68,6 +68,8 @@ export interface Ramp {
   highlight: string;
   /** The stops in order, for patterns. */
   stops: readonly string[];
+  /** Three inks from the axis to the value (inks.ts). The last has the most contrast with the page. */
+  rise: readonly [string, string, string];
 }
 
 export interface PaintContext {

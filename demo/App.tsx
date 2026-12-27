@@ -5,11 +5,10 @@ import {CalendarChart} from '../src/charts/CalendarChart';
 import {ChartDefs} from '../src/material/defs';
 import {dither} from '../src/material/dither';
 import {solid} from '../src/material/solid';
-import {gooey, GOOEY, type GooeyTune} from '../src/material/gooey';
+import {createGooey, GOOEY, type GooeyTune} from '../src/material/gooey';
 import {pixel} from '../src/material/pixel';
 import {useDialKit} from 'dialkit';
-import {ramp, SIGNAL} from '../src/material/ramp';
-import type {PaletteName} from '../src/palettes';
+import {palettes, type PaletteName} from '../src/palettes';
 
 import {ForecastChart} from '../src/charts/ForecastChart';
 import {RankedChart} from '../src/charts/RankedChart';
@@ -18,13 +17,12 @@ import {DonutChart, type DonutVariant} from '../src/charts/DonutChart';
 import {CALENDAR, CALENDAR_MAX, PERIODS, RANKINGS, STORAGE, WEEKS} from './samples';
 import {KitSpecimen} from './KitSpecimen';
 import {Bench} from './Bench';
+import {ApiPage} from './api';
 import {Filmstrip} from './Filmstrip';
 
-const PIXEL_MATERIAL = pixel();
-const MATERIALS = {dither, solid, gooey: null, pixel: PIXEL_MATERIAL};
+const MATERIALS = {dither, solid, gooey: null, pixel};
 const BEHAVIOURS = ['slosh', 'melt', 'hover'] as const;
 const SHOWN_PALETTES: PaletteName[] = ['tide', 'ember', 'moss', 'iris', 'riso', 'phosphor'];
-const RAMPS = [...new Set(SHOWN_PALETTES.flatMap((p) => [p, SIGNAL[p]]))].map(ramp);
 
 /** The DialKit panel for gooey: it exists only while gooey is the chosen material. */
 function GooeyTuner({onChange}: {onChange: (tune: GooeyTune) => void}) {
@@ -95,13 +93,13 @@ function ChartPage() {
   const [tune, setTune] = useState<GooeyTune>({radius: GOOEY.radius, meniscus: GOOEY.meniscus, sloshMax: GOOEY.slosh.max, sloshCalm: GOOEY.slosh.calm, glint: GOOEY.glint});
   // A material is an identity: rebuild it only when its options change.
   const goo = useMemo(
-    () => gooey({...behaviours, tune: {radius: tune.radius, meniscus: tune.meniscus, sloshMax: tune.sloshMax, sloshCalm: tune.sloshCalm, glint: tune.glint}}),
+    () => createGooey({...behaviours, tune: {radius: tune.radius, meniscus: tune.meniscus, sloshMax: tune.sloshMax, sloshCalm: tune.sloshCalm, glint: tune.glint}}),
     [behaviours, tune.radius, tune.meniscus, tune.sloshMax, tune.sloshCalm, tune.glint],
   );
   const chosen = material === 'gooey' ? goo : MATERIALS[material];
   const {caption, days} = PERIODS[period];
   return (
-    <ChartDefs materials={[dither, solid]} ramps={RAMPS}>
+    <ChartDefs materials={[dither]} palettes={SHOWN_PALETTES}>
     <main className="gallery">
       {material === 'gooey' && <GooeyTuner onChange={setTune} />}
       <header>
@@ -119,7 +117,7 @@ function ChartPage() {
         <div className="segmented" role="group" aria-label="Color">
           {SHOWN_PALETTES.map((p) => (
             <button key={p} aria-pressed={palette === p} onClick={() => setPalette(p)}>
-              <span className="tones" aria-hidden="true">{ramp(p).stops.slice(1).map((stop) => <i key={stop} style={{background: stop}} />)}</span>
+              <span className="tones" aria-hidden="true">{palettes[p].slice(1).map((stop) => <i key={stop} style={{background: stop}} />)}</span>
               {p}
             </button>
           ))}
@@ -175,7 +173,8 @@ export function App() {
     return () => removeEventListener('hashchange', on);
   }, []);
   if (hash === '#bench') return <Bench />;
-  if (hash === '#film') return <main className="dc page film-page"><h1>Gooey filmstrip</h1><Filmstrip material={gooey()} /></main>;
-  if (hash === '#film-pixel') return <main className="dc page film-page"><h1>Pixel filmstrip</h1><Filmstrip material={PIXEL_MATERIAL} /></main>;
+  if (hash === '#api') return <ApiPage />;
+  if (hash === '#film') return <main className="dc page film-page"><h1>Gooey filmstrip</h1><Filmstrip material={createGooey()} /></main>;
+  if (hash === '#film-pixel') return <main className="dc page film-page"><h1>Pixel filmstrip</h1><Filmstrip material={pixel} /></main>;
   return hash === '#kit' ? <KitSpecimen /> : <ChartPage />;
 }

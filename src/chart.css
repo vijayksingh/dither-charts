@@ -49,7 +49,7 @@
 .dc-plot {
   position: relative;
   outline: none;
-  overflow-x: auto;
+  overflow: auto hidden;
   cursor: crosshair;
 }
 .dc-plot svg {
@@ -112,6 +112,8 @@
 }
 .dc-hidden {
   position: absolute;
+  top: 0;
+  left: 0;
   width: 1px;
   height: 1px;
   overflow: hidden;

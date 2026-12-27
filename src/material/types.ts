@@ -5,9 +5,9 @@ import type {TravelConfig} from '../engine/travel';
  * The material contract (ARCHITECTURE.md, revised after review). Shared types
  * name meaning only; no material's own vocabulary appears here.
  */
-export type ShapeKind = 'column' | 'area' | 'stroke' | 'sector' | 'point' | 'cell' | 'ribbon';
+export type ShapeKind = 'column' | 'bar' | 'area' | 'stroke' | 'sector' | 'point' | 'cell' | 'ribbon';
 
-/** One mark's geometry in plot pixels. A column grows up from `base`. */
+/** One mark's geometry in plot pixels. A column grows up from `base`; a bar grows right from `x`. */
 export interface Mark {
   id: string;
   kind: ShapeKind;
@@ -29,6 +29,10 @@ export interface Mark {
   edge?: number;
   /** A `cell`'s value as a share of the scale's top, 0..1 (travelled). 0 is an empty day. */
   level?: number;
+  /** A `sector`'s ring segment: centre, radii in px, and angles in radians clockwise from 12 o'clock (travelled). */
+  arc?: {cx: number; cy: number; inner: number; outer: number; from: number; to: number};
+  /** A `sector`'s place on the ramp, 0..1: one tone per segment, lightest for the largest. */
+  tone?: number;
 }
 
 /** What a mark means right now. Each material decides what that looks like. */

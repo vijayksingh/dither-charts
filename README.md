@@ -1,6 +1,6 @@
 # Dither Charts
 
-Dithered SVG charts for React: forecast, bar, line and calendar. Each one comes in four materials: dither, pixel, gooey and solid.
+Dithered SVG charts for React: forecast, bar, line, ranked bars, donut and calendar. Each one comes in four materials: dither, pixel, gooey and solid.
 
 See them all at [dithered.dev/charts](https://dithered.dev/charts).
 
@@ -36,11 +36,19 @@ The charts use hooks and browser events. In Next.js, import them from a file tha
 | `ForecastChart` | One value per day, in order, with no gaps | Known days, then a cloud of dust that is dense where a value is likely |
 | `BarChart` | One value per label | One bar for each value |
 | `LineChart` | One value per label | One series, with the area under it filled |
+| `RankedChart` | One value per unique name | Rows sorted by value, which move to their new places when the data changes |
+| `DonutChart` | One value per name, sorted largest first | Each value's share of the total, with a list beside the ring |
 | `CalendarChart` | One value per date | One tile per day, with weeks as columns |
 
 Every chart takes `data`, `x` and `y` (the keys to read), `title`, `unit`, `material`, `palette` and `motion`. The type declarations describe the rest.
 
 Bar and line charts print every label. Pass `tickLabel` to shorten long ones, such as `tickLabel={(day) => day.label[0]}`. The full label still shows when you read a value.
+
+### Ranked bars and donut
+
+`RankedChart` identifies rows by name, so a selected row keeps its colour when it moves. Its `selected` and `onSelectedChange` use the name. The other charts use the index.
+
+Both charts take the width they are given, up to 560px. In a narrow space, the donut's list moves below the ring.
 
 ### Forecast
 
@@ -64,12 +72,12 @@ const material = pixelBars(); // outside the component
 <BarChart data={weeks} x="label" y="lessons" title="Lessons" material={material} palette="ember" />
 ```
 
-| Material | Bars | Line and forecast | Calendar |
-| --- | --- | --- | --- |
-| Dither | `ditherBars` | `ditherLine` | `ditherCalendar` |
-| Pixel | `pixelBars()` | `pixelLine()` | `pixelCalendar()` |
-| Gooey | `gooeyBars()` | `gooeyLine()` | `gooeyCalendar()` |
-| Solid | `solidBars` | `solidLine` | `solidCalendar` |
+| Material | Bars | Line and forecast | Ranked bars | Donut | Calendar |
+| --- | --- | --- | --- | --- | --- |
+| Dither | `ditherBars` | `ditherLine` | `ditherRanked` | `ditherDonut` | `ditherCalendar` |
+| Pixel | `pixelBars()` | `pixelLine()` | `pixelRanked()` | `pixelDonut()` | `pixelCalendar()` |
+| Gooey | `gooeyBars()` | `gooeyLine()` | `gooeyRanked()` | `gooeyDonut()` | `gooeyCalendar()` |
+| Solid | `solidBars` | `solidLine` | `solidRanked` | `solidDonut` | `solidCalendar` |
 
 Palettes: `tide` (the default), `ember`, `moss`, `iris`, `ash`, `mission`, `arcana`, `midnight`, `noir`, `pocket`, `riso`, `phosphor` and `websafe`.
 

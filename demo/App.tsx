@@ -12,7 +12,9 @@ import {ramp, SIGNAL} from '../src/material/ramp';
 import type {PaletteName} from '../src/palettes';
 
 import {ForecastChart} from '../src/charts/ForecastChart';
-import {CALENDAR, CALENDAR_MAX, PERIODS, STORAGE} from './samples';
+import {RankedChart} from '../src/charts/RankedChart';
+import {DonutChart} from '../src/charts/DonutChart';
+import {CALENDAR, CALENDAR_MAX, PERIODS, RANKINGS, STORAGE, WEEKS} from './samples';
 import {KitSpecimen} from './KitSpecimen';
 import {Bench} from './Bench';
 import {Filmstrip} from './Filmstrip';
@@ -52,7 +54,19 @@ function Card({name, text, wide, children, actions}: {name: string; text: string
   );
 }
 
+/** Steps between a sample's two sets of data. */
+function Steps({at, onStep}: {at: number; onStep: (at: number) => void}) {
+  return (
+    <div className="steps">
+      <button aria-label="Previous data" onClick={() => onStep(0)} disabled={at === 0}>←</button>
+      <button aria-label="Next data" onClick={() => onStep(1)} disabled={at === 1}>→</button>
+    </div>
+  );
+}
+
 function ChartPage() {
+  const [ranking, setRanking] = useState(0);
+  const [share, setShare] = useState(0);
   const [period, setPeriod] = useState(1);
   const [material, setMaterial] = useState<keyof typeof MATERIALS>('dither');
   const [palette, setPalette] = useState<PaletteName>('iris');
@@ -107,17 +121,18 @@ function ChartPage() {
         <Card
           name="Bar"
           text="One bar for each value."
-          actions={
-            <div className="steps">
-              <button aria-label="Previous two weeks" onClick={() => setPeriod(0)} disabled={period === 0}>←</button>
-              <button aria-label="Next two weeks" onClick={() => setPeriod(1)} disabled={period === 1}>→</button>
-            </div>
-          }
+          actions={<Steps at={period} onStep={setPeriod} />}
         >
           <BarChart data={days} x="label" y="value" tickLabel={(d) => d.short} unit="lessons" title="Lessons completed" caption={caption} material={chosen} palette={palette} />
         </Card>
         <Card name="Line" text="One series, with the area under it filled.">
           <LineChart data={days} x="label" y="value" tickLabel={(d) => d.short} unit="lessons" title="Lessons completed" caption={caption} material={chosen} palette={palette} />
+        </Card>
+        <Card name="Ranked bars" text="Rows move to their new places when the order changes." actions={<Steps at={ranking} onStep={setRanking} />}>
+          <RankedChart data={RANKINGS[ranking].topics} x="topic" y="lessons" unit="lessons" title="Lessons by topic" caption={RANKINGS[ranking].caption} material={chosen} palette={palette} />
+        </Card>
+        <Card name="Donut" text="Each segment’s share of the total." actions={<Steps at={share} onStep={setShare} />}>
+          <DonutChart data={WEEKS[share].subjects} x="subject" y="hours" unit="hours" title="Study time" caption={WEEKS[share].caption} material={chosen} palette={palette} />
         </Card>
         <Card wide name="Calendar" text="One tile for each day, with weeks as columns.">
           <CalendarChart data={CALENDAR} x="date" y="lessons" max={CALENDAR_MAX} unit="lessons" title="Lessons completed" caption="22 Jun – 5 Nov" material={chosen} palette={palette} />

@@ -37,10 +37,18 @@
 - **The fix:** the gallery uses dithered.dev's background, type, controls and framed cards. The site's own Charts page got the same cards. The bench and filmstrip pages keep their plain look.
 - **The proof:** looked at in the browser at 1440px in dark. No tests were run.
 
+### Ranked bars and a donut (2026-12-27)
+
+- **The itch:** "lets add few more stuff". The owner picked the donut and ranked bars, whose prototypes were waiting.
+- **What we chose:** each chart got its own painter in all four materials, so the kit's promise that every material draws every chart still holds. Donut segments use one palette, a tone each, because a color per segment would look like a second set of data.
+- **What looking caught:** the prototype's pixel ring left out whole pixels between segments, and the gaps read as breaks. Segments now part along the pixels' own edges.
+- **The proof:** both charts were looked at in four materials, with a row and a segment selected, before and after a change of data. No tests were run, and the code hasn't been type-checked yet.
+- **Media hook:** pin Trees, then step from October to November and watch it climb from fourth to second.
+
 ## Open gaps
 
 - Bar and line charts print every label, so long ones overlap unless `tickLabel` shortens them. The chart should drop the labels that don't fit.
-- `ForecastChart` has no test.
+- `ForecastChart`, `RankedChart` and `DonutChart` have no tests.
 - The forecast expects one value per day with no gaps, and a limit that is approached from below.
 - Reduced motion is written but hasn't been watched.
 

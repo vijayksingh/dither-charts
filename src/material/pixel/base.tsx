@@ -62,7 +62,8 @@ export function sourceOf(marks: readonly Mark[], states: readonly MarkState[], c
   if (ctx.pointer) return ctx.pointer;
   const focused = states.findIndex((s) => s.focused);
   const f = marks[focused];
-  if (f) return {x: f.x + f.width / 2, y: f.kind === 'cell' ? f.y + f.height / 2 : f.y};
+  if (f?.kind === 'bar') return {x: f.x + f.width, y: f.y + f.height / 2};
+  if (f) return {x: f.x + f.width / 2, y: f.kind === 'cell' || f.kind === 'sector' ? f.y + f.height / 2 : f.y};
   return null;
 }
 

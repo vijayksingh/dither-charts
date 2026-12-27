@@ -85,3 +85,19 @@ function storagePerDay() {
   });
 }
 export const STORAGE = storagePerDay();
+
+/* Lessons per topic in two months, for a ranking that changes. */
+const TOPICS = ['Arrays', 'Strings', 'Hashing', 'Trees', 'Sorting', 'Recursion', 'Graphs', 'Dynamic'];
+const topics = (lessons: number[]) => TOPICS.map((topic, i) => ({topic, lessons: lessons[i]}));
+export const RANKINGS = [
+  {caption: 'October', topics: topics([46, 41, 37, 33, 28, 22, 17, 9])},
+  {caption: 'November', topics: topics([35, 18, 26, 39, 12, 24, 44, 31])},
+];
+
+/* Hours per subject in two weeks. */
+const SUBJECTS = ['Reading', 'Maths', 'Science', 'History', 'Languages'];
+const subjects = (hours: number[]) => SUBJECTS.map((subject, i) => ({subject, hours: hours[i]}));
+export const WEEKS = [
+  {caption: '9 – 15 Nov', subjects: subjects([6.5, 4.5, 3, 2.5, 1.5])},
+  {caption: '16 – 22 Nov', subjects: subjects([4.5, 5.5, 2, 3.5, 2.5])},
+];

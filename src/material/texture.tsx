@@ -39,21 +39,21 @@ const COARSE: readonly Texture[] = [
 export const TEXTURE_COUNT = FINE.length;
 export const textureFill = (id: string, index: number) => `url(#${id}-texture-${index % TEXTURE_COUNT})`;
 
+/** One texture in one ramp. `tones` replaces the pattern's own two stops, for marks that also have a palette each. */
+export function texturePattern(id: string, ramp: Ramp, cell: number, index: number, tones?: readonly [number, number]) {
+  const set = cell > 4 ? COARSE : FINE;
+  const {w, h, lo, hi, on} = set[index % set.length];
+  let d = '';
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (on(x, y)) d += `M${x} ${y}h1v1h-1z`;
+  return (
+    <pattern key={index} id={`${id}-texture-${index}`} width={w} height={h} patternUnits="userSpaceOnUse" patternTransform={`scale(${cell})`} shapeRendering="crispEdges">
+      <rect width={w} height={h} fill={ramp.stops[tones?.[0] ?? lo]} />
+      <path d={d} fill={ramp.stops[tones?.[1] ?? hi]} />
+    </pattern>
+  );
+}
+
 /** The first `count` textures of a ramp, for one chart. `cell` is px per cell. */
 export function textureDefs(id: string, ramp: Ramp, cell: number, count: number) {
-  const set = cell > 4 ? COARSE : FINE;
-  return (
-    <defs>
-      {set.slice(0, count).map(({w, h, lo, hi, on}, i) => {
-        let d = '';
-        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (on(x, y)) d += `M${x} ${y}h1v1h-1z`;
-        return (
-          <pattern key={i} id={`${id}-texture-${i}`} width={w} height={h} patternUnits="userSpaceOnUse" patternTransform={`scale(${cell})`} shapeRendering="crispEdges">
-            <rect width={w} height={h} fill={ramp.stops[lo]} />
-            <path d={d} fill={ramp.stops[hi]} />
-          </pattern>
-        );
-      })}
-    </defs>
-  );
+  return <defs>{Array.from({length: Math.min(count, TEXTURE_COUNT)}, (_, i) => texturePattern(id, ramp, cell, i))}</defs>;
 }

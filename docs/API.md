@@ -16,6 +16,8 @@ Written before the first release (2026-12-27), after reading Radix Primitives (s
 
 ## Known gaps
 
-- One series per chart. `y` will take a list when that changes, so no current prop has to move.
+- One series in every chart but `StackedChart`, whose `y` is a list of keys. A line chart with several lines is next. It gets a list too, so no current prop has to move.
+- `GaugeChart` takes a `value` and no `data`: it has one number.
+- The outline in a radar (`against`) is one extra profile, not a list.
 - Sentences in the forecast's headline are in English. `ChartCaption` replaces them.
 - No data table for screen readers yet. Values are read one at a time with the arrow keys.

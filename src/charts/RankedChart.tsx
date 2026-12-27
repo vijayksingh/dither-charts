@@ -213,7 +213,7 @@ function Ranked<T>({data, x, y, title, caption, unit = '', format, locale = 'en-
                     {name.length > fits ? `${name.slice(0, Math.max(1, fits - 1))}…` : name}
                   </text>
                   <text x={plot.x + mark.width + LAYOUT.valueGap} y={mid} className="dc-label">
-                    {says === row.value ? say(row.value) : say(Number(says.toFixed(decimals)))}
+                    {says === null || says === row.value ? say(row.value) : say(Number(says.toFixed(decimals)))}
                   </text>
                 </g>
               </g>

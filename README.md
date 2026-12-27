@@ -1,6 +1,6 @@
 # Dither Charts
 
-Dithered SVG charts for React: forecast, bar, line, ranked bars, donut and calendar. Each one comes in four materials: dither, pixel, gooey and solid.
+Dithered SVG charts for React: forecast, bar, stacked bars, line, scatter, ranked bars, donut, radar, gauge and calendar. Each one comes in four materials: dither, pixel, gooey and solid.
 
 See them all at [dithered.dev/charts](https://dithered.dev/charts).
 
@@ -37,6 +37,10 @@ The charts use hooks and browser events. In Next.js, import them from a file tha
 | `LineChart` | One series, with the area under it. A missing value leaves a gap |
 | `RankedChart` | Rows sorted by value, which move to new places when the order changes |
 | `DonutChart` | Each value as a share of the total, with a list beside the ring |
+| `StackedChart` | Several values for each name: `stacked`, `grouped`, or as a `share` of 100% |
+| `ScatterChart` | Two numbers for each datum, over dots that swell where points crowd |
+| `RadarChart` | Several values of one thing, with an optional outline to compare against |
+| `GaugeChart` | One value between two ends, with an optional target |
 | `CalendarChart` | One tile per day, with weeks as columns |
 | `ForecastChart` | Known days, then a cloud of dust that is dense where a value is likely |
 
@@ -133,6 +137,17 @@ import { BarChart, pixelBars } from '@unlocalhosted/dither-charts';
 
 <BarChart data={weeks} x="week" y="lessons" title="Lessons" material={pixelBars} palette="ember" />
 ```
+
+The four newer charts take the whole material (`pixel`, `gooey`, `solid`). They draw dither without one.
+
+```tsx
+<StackedChart data={days} x="day" y={['reading', 'video']} names={{ reading: 'Reading' }} title="Screen time" />
+<ScatterChart data={walks} x="minutes" y="km" name="walk" group="kind" title="Walks" />
+<RadarChart data={notes} x="note" y="mine" against="house" againstName="House blend" title="Tasting" />
+<GaugeChart value={353} max={500} target={400} unit="GB" title="Storage used" />
+```
+
+Pressing a series in a stacked chart's legend moves it down to the axis, where it can be compared from bar to bar. `series`, `defaultSeries` and `onSeriesChange` control it.
 
 | Material | Bars | Line and forecast | Ranked bars | Donut | Calendar |
 | --- | --- | --- | --- | --- | --- |

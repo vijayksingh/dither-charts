@@ -7,6 +7,10 @@ export {RankedChart, type RankedChartProps} from './charts/RankedChart';
 export {DonutChart, type DonutChartProps, type DonutVariant} from './charts/DonutChart';
 export {CalendarChart, type CalendarChartProps} from './charts/CalendarChart';
 export {ForecastChart, type ForecastChartProps} from './charts/ForecastChart';
+export {StackedChart, type StackedChartProps, type StackedVariant} from './charts/StackedChart';
+export {ScatterChart, type ScatterChartProps, type ScatterVariant} from './charts/ScatterChart';
+export {RadarChart, type RadarChartProps, type RadarVariant} from './charts/RadarChart';
+export {GaugeChart, type GaugeChartProps, type GaugeVariant} from './charts/GaugeChart';
 export type {ChartVariant, Picture} from './charts/looks';
 
 export {ChartHeader, ChartTitle, ChartCaption, ChartValue, ChartPlot, ChartNote, ChartReference} from './chart';

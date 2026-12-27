@@ -92,6 +92,21 @@
 - **What came back:** "too much contrast on the right side", about the forecast. Past half density the dust filled every cell, so the guess was a solid shape and louder than the known days. It now always leaves gaps, and its ink thins where a value is less likely and further away.
 - **Media hook:** the row of six palettes on white, before and after.
 
+## Four more standard charts
+
+### Stacked bars, scatter, radar and a gauge (2026-12-27)
+
+- **The itch:** "lets go back to adding a few more standard charts item".
+- **What we chose:** charts people expect in any library, each with a drawing that does a job. Earlier feedback on the ranked bars was "the same reiterated look that every one implements for dithered experiences", so dots alone weren't enough.
+- **Stacked bars:** only the lowest part of a stack can be compared from bar to bar. Picking a series in the legend moves it down to the axis. Each series has a pattern as well as a palette, so it can be read without color.
+- **Scatter:** dots on a grid behind the points swell where points crowd together.
+- **Radar:** dots swell toward the value's edge, and a dashed outline holds a second profile.
+- **Gauge:** dots swell along the arc and stop at the exact value, with a mark for a target.
+- **What looking caught:** gooey's cloud vanished because its filter drops see-through dots. Two groups in the scatter were yellow and orange in the dark. Both are fixed.
+- **Also fixed:** the 10:00 build's only type error, in the ranked bars.
+- **Not checked:** the four charts haven't been type-checked or built.
+- **Media hook:** picking Video in the stacked chart's legend, with the parts changing places. Page: `#more` in the demo.
+
 ## Open gaps
 
 - The tests were written for the old props and need rewriting.

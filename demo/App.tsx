@@ -17,6 +17,7 @@ import {DonutChart, type DonutVariant} from '../src/charts/DonutChart';
 import {CALENDAR, CALENDAR_MAX, PERIODS, RANKINGS, STORAGE, WEEKS} from './samples';
 import {KitSpecimen} from './KitSpecimen';
 import {Bench} from './Bench';
+import {MorePage} from './more';
 import {ApiPage} from './api';
 import {Filmstrip} from './Filmstrip';
 
@@ -174,6 +175,7 @@ export function App() {
   }, []);
   if (hash === '#bench') return <Bench />;
   if (hash === '#api') return <ApiPage />;
+  if (hash === '#more') return <MorePage />;
   if (hash === '#film') return <main className="dc page film-page"><h1>Gooey filmstrip</h1><Filmstrip material={createGooey()} /></main>;
   if (hash === '#film-pixel') return <main className="dc page film-page"><h1>Pixel filmstrip</h1><Filmstrip material={pixel} /></main>;
   return hash === '#kit' ? <KitSpecimen /> : <ChartPage />;

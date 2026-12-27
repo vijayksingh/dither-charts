@@ -44,10 +44,10 @@ export interface LookProps {
   material: string;
 }
 
-const f = (n: number) => +n.toFixed(2);
-const mix = (a: string, b: string, pct: number) => `color-mix(in oklab, ${a}, ${b} ${Math.round(pct)}%)`;
+export const f = (n: number) => +n.toFixed(2);
+export const mix = (a: string, b: string, pct: number) => `color-mix(in oklab, ${a}, ${b} ${Math.round(pct)}%)`;
 /** Paths collected by fill, so a row of many shapes is a handful of nodes. */
-class Inks {
+export class Inks {
   private map = new Map<string, string>();
   add(fill: string, d: string) {
     this.map.set(fill, (this.map.get(fill) ?? '') + d);
@@ -59,7 +59,7 @@ class Inks {
 
 /* ── Halftone ─────────────────────────────────────────── */
 
-const HALFTONE = {
+export const HALFTONE = {
   pitch: 6,
   from: 0.13,   // the smallest dot's radius, as a share of the pitch
   to: 0.52,     // the largest: just touching
@@ -70,7 +70,7 @@ const HALFTONE = {
 };
 
 /** The ink at `g`, 0 at the axis and 1 at the value, in ten steps so dots gather into few paths. */
-const inkAt = (r: Ramp, g: number) => {
+export const inkAt = (r: Ramp, g: number) => {
   const step = Math.min(HALFTONE.tones, Math.round(g * HALFTONE.tones)) / HALFTONE.tones;
   return step < 0.55 ? mix(r.rise[0], r.rise[1], (step / 0.55) * 100) : mix(r.rise[1], r.rise[2], Math.min(1, (step - 0.55) / 0.4) * 100);
 };

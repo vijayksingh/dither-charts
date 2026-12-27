@@ -1,5 +1,5 @@
 /** Keys of T whose values fit V. */
-type KeysOf<T, V> = {[K in keyof T]-?: T[K] extends V ? K : never}[keyof T];
+export type KeysOf<T, V> = {[K in keyof T]-?: T[K] extends V ? K : never}[keyof T];
 /** A key of the datum, or a function that reads it. */
 export type Accessor<T, V> = KeysOf<T, V> | ((datum: T, index: number) => V);
 

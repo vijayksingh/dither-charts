@@ -352,3 +352,74 @@
 .dc-list li:is([data-active], [data-selected]) > span {
   color: var(--page-ink, CanvasText);
 }
+
+/* ── Series: stacked bars and scatter ─────────────────── */
+.dc-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin-top: 10px;
+}
+.dc-legend button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--page-ink, CanvasText);
+  font: 11px/1 var(--dc-font-num);
+  cursor: pointer;
+  transition: opacity 160ms ease-out;
+}
+.dc-legend button[data-dimmed] {
+  opacity: 0.5;
+}
+.dc-legend button:hover {
+  opacity: 1;
+}
+.dc-legend button:focus-visible {
+  outline: 1px dashed currentColor;
+  outline-offset: 3px;
+}
+.dc-legend-value {
+  color: var(--dc-label);
+  font-variant-numeric: tabular-nums;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dc-legend button {
+    transition: none;
+  }
+}
+
+/* ── Radar ────────────────────────────────────────────── */
+[data-chart='radar'],
+[data-chart='gauge'] {
+  max-width: 560px;
+}
+.dc-radar {
+  display: grid;
+  justify-items: center;
+}
+.dc-radar > svg {
+  max-width: 100%;
+  height: auto;
+}
+.dc-key {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 0;
+  font: 11px var(--dc-font-num);
+}
+.dc-key span {
+  color: var(--dc-label);
+}
+[data-chart='gauge'] .dc-plot {
+  cursor: default;
+}
+.dc-gauge-target {
+  font: 600 11px var(--dc-font-num);
+  fill: currentColor;
+}

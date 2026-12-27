@@ -60,6 +60,46 @@
     "gzip": true
   },
   {
+    "name": "StackedChart",
+    "path": "dist/index.js",
+    "import": "{ StackedChart }",
+    "ignore": [
+      "react",
+      "react/jsx-runtime"
+    ],
+    "gzip": true
+  },
+  {
+    "name": "ScatterChart",
+    "path": "dist/index.js",
+    "import": "{ ScatterChart }",
+    "ignore": [
+      "react",
+      "react/jsx-runtime"
+    ],
+    "gzip": true
+  },
+  {
+    "name": "RadarChart",
+    "path": "dist/index.js",
+    "import": "{ RadarChart }",
+    "ignore": [
+      "react",
+      "react/jsx-runtime"
+    ],
+    "gzip": true
+  },
+  {
+    "name": "GaugeChart",
+    "path": "dist/index.js",
+    "import": "{ GaugeChart }",
+    "ignore": [
+      "react",
+      "react/jsx-runtime"
+    ],
+    "gzip": true
+  },
+  {
     "name": "one material, one chart",
     "path": "dist/index.js",
     "import": "{ pixelBars }",

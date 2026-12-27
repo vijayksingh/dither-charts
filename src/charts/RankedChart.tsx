@@ -12,16 +12,28 @@ import {solidRanked} from '../material/solid';
 import {REST_STATE, type Mark, type MarkState, type Material, type PaintContext} from '../material/types';
 import type {PaletteName} from '../palettes';
 import {linearScale} from '../scales';
+import {bezier, DURATION, EASE, MOTION} from '../engine/motion';
+import {blockSize, Counted, Halftone, MeltDefs, sunrise, usePicture, Window, WindowGhost, type Picture} from './ranked-looks';
 import {useWidth} from '../use-width';
 
 /* ─────────────────────────────────────────────────────────
- * RANKED BARS (demo/prototypes/ranked.html)
+ * RANKED BARS (demo/prototypes/ranked.html, looks in ranked-looks.tsx)
  *
  * One bar per name, longest first. Rank numbers stay in their lanes; names
  * and bars travel between them when the data changes, so a new order is seen
  * as rows moving. A selected name keeps its signal colour through the move.
- * Rows moving up are drawn over rows moving down, and a row passing under
- * another fades its words, so two names never print over each other.
+ *
+ * A NEW ORDER, in two beats
+ *      0ms   every bar changes length where it stands, its number counting
+ *            along, so the change of value is seen first
+ *    220ms   rows set off for their new places, the new first row leading,
+ *            one after another
+ *            up    in front, a little brighter, on the page's own ground, so
+ *                  nothing shows through between its dots
+ *            down  behind, faded until it has a lane to itself
+ *    ~800ms  the last row lands
+ * Moves start and stop gently (ease in and out): they cross the chart, they
+ * don't enter it.
  * ───────────────────────────────────────────────────────── */
 
 const LAYOUT = {
@@ -38,6 +50,12 @@ const LAYOUT = {
   minPlot: 96,
 };
 
+const RESIZE = {grow: {duration: DURATION.medium, ease: EASE.smooth}, shrink: {duration: DURATION.medium, ease: EASE.smooth}, stagger: false};
+const REORDER = {duration: 420, ease: /* @__PURE__ */ bezier(0.6, 0, 0.2, 1), after: 220, gap: 22, gaps: 180};
+const HOVER = {grow: MOTION.hoverIn, shrink: MOTION.hoverIn, stagger: false};
+
+export type RankedVariant = 'halftone' | 'counted' | 'window' | 'shaded';
+
 export interface RankedChartProps<T> {
   data: readonly T[];
   /** Name key. Names identify rows, so they must be unique. */
@@ -47,6 +65,10 @@ export interface RankedChartProps<T> {
   title: string;
   caption?: string;
   unit?: string;
+  /** How bars are drawn. `counted` suits whole numbers; `shaded` is the plain material. */
+  variant?: RankedVariant;
+  /** The picture behind the rows of a `window`: brightness 0..1 at (u, v), both 0..1 from the top left. Define it outside the component. */
+  picture?: Picture;
   material?: Material<any, any>;
   palette?: PaletteName;
   pitch?: number;
@@ -65,7 +87,7 @@ export function RankedChart<T>(props: RankedChartProps<T>) {
   );
 }
 
-function Ranked<T>({data, x, y, title, caption, unit = '', material = ditherRanked, palette = 'tide', pitch = 2, selected: selectedProp, defaultSelected = null, onSelectedChange}: RankedChartProps<T>) {
+function Ranked<T>({data, x, y, title, caption, unit = '', variant = 'halftone', picture, material = ditherRanked, palette = 'tide', pitch = 2, selected: selectedProp, defaultSelected = null, onSelectedChange}: RankedChartProps<T>) {
   const id = 'dc' + useId().replace(/[^a-zA-Z0-9]/g, '');
   const reduced = useMotionMode() === 'reduced';
   const ramp = useMemo(() => rampOf(palette), [palette]);
@@ -109,21 +131,44 @@ function Ranked<T>({data, x, y, title, caption, unit = '', material = ditherRank
     lengths[channels.get(r.name)!] = r.value / vx.domain[1];
     lanes[channels.get(r.name)!] = i * lane;
   });
-  const length = useTravel(lengths, {config: material.motion.travel});
-  const place = useTravel(lanes, {config: material.motion.travel, enter: plot.height, rising: () => true});
+  const ranks = new Map(rows.map((r, i) => [channels.get(r.name)!, i]));
+  const gap = Math.min(REORDER.gap, REORDER.gaps / Math.max(1, rows.length - 1));
+  const length = useTravel(lengths, {config: RESIZE});
+  const place = useTravel(lanes, {config: {grow: REORDER, shrink: REORDER, stagger: false, delay: (c) => REORDER.after + (ranks.get(c) ?? 0) * gap}, enter: plot.height});
+  // Where each row's current move started, to know how far it is from both ends.
+  const moves = useRef(new Map<number, {from: number; to: number}>()).current;
+  lanes.forEach((to, c) => {
+    if (moves.get(c)?.to !== to) moves.set(c, {from: place[c] ?? to, to});
+  });
+
+  const lifts = useTravel(Array.from({length: channels.size}, (_, c) => (active !== null && channels.get(rows[active].name) === c ? 1 : 0)), {config: HOVER});
 
   const all = rows.map((r, i) => {
     const c = channels.get(r.name)!;
     const mark: Mark = {id: `${id}-${c}`, kind: 'bar', index: i, series: String(y), x: plot.x, y: plot.y + (place[c] ?? i * lane) + (lane - bar) / 2, width: Math.max(0, length[c] ?? lengths[c]) * plot.width, height: bar, base: plot.x, value: r.value, edge: lengths[c] * plot.width};
     const state: MarkState = {...REST_STATE, active: active === i, focused: focused && active === i, selected: selected === i, dimmed: active !== null && active !== i};
-    return {...r, rank: i, mark, state, rising: i * lane < mark.y - plot.y - (lane - bar) / 2 - 0.5};
+    // 0 in its lane, 1 once it is clear of both the lane it left and the one it is going to.
+    const at = place[c] ?? i * lane;
+    const move = moves.get(c)!;
+    const away = Math.min(1, Math.min(Math.abs(at - move.from), Math.abs(at - move.to)) / (lane * 0.5));
+    const rising = move.to < move.from;
+    return {...r, rank: i, mark, state, away, rising, lift: Math.min(1, Math.max(0, lifts[c] ?? 0) + (rising ? 0.6 * away : 0)), says: Math.abs(mark.width - lengths[c] * plot.width) < 0.5 ? r.value : (mark.width / plot.width) * vx.domain[1]};
   });
-  // Drawing order: rows moving down, rows moving up, the selected row, the active one.
-  const weight = (r: (typeof all)[number]) => (r.state.active ? 4 : 0) + (r.state.selected ? 2 : 0) + (r.rising ? 1 : 0);
+  // Drawing order: rows moving down, rows moving up with the new leader last, the selected row, the active one.
+  const weight = (r: (typeof all)[number]) => (r.state.active ? 8 : 0) + (r.state.selected ? 4 : 0) + (r.rising && r.away > 0 ? 1.9 - r.rank / rows.length : 0);
   const drawn = [...all].sort((a, b) => weight(a) - weight(b));
 
   const ctx: Omit<PaintContext, 'dt'> = {id, pitch, ramp, signal, defs: (r) => defsPrefix(material, r, pitch), plot, tick: currentTick(), reduced, pointer};
-  const painted = usePaint(material, drawn.map((r) => r.mark), drawn.map((r) => r.state), ctx, solidRanked);
+  const shaded = variant === 'shaded' ? drawn : [];
+  const shadedBars = usePaint(material, shaded.map((r) => r.mark), shaded.map((r) => r.state), ctx, solidRanked);
+  const look = {id, plot, ramp, signal, material: material.name};
+  const domain = vx.domain[1];
+  const windowed = variant === 'window';
+  const own = usePicture(windowed, picture ?? sunrise, ramp, material.name, plot.width, plot.height);
+  const other = usePicture(windowed && selected !== null, picture ?? sunrise, signal, material.name, plot.width, plot.height);
+  const draw = (row: (typeof all)[number]) =>
+    variant === 'halftone' ? <Halftone {...look} row={row} /> : variant === 'counted' ? <Counted {...look} row={row} domain={domain} /> : windowed ? <Window {...look} row={row} src={row.state.selected ? other : own} /> : null;
+  const block = variant === 'counted' ? blockSize(domain, plot.width) : 1;
 
   const total = rows.reduce((a, r) => a + r.value, 0);
   const decimals = decimalsOf(rows.map((r) => r.value));
@@ -154,7 +199,7 @@ function Ranked<T>({data, x, y, title, caption, unit = '', material = ditherRank
           }}
           onPointerLeave={() => setPointer(null)}
         >
-          {ownDefs}
+          {variant === 'shaded' && ownDefs}
           {vx.ticks.map((t) => (
             <g key={t}>
               <rect x={Math.round(plot.x + vx(t))} y={plot.y - 4} width={1} height={plot.height + 4} fill={t === 0 ? 'var(--dc-rule)' : 'var(--dc-grid)'} />
@@ -168,26 +213,34 @@ function Ranked<T>({data, x, y, title, caption, unit = '', material = ditherRank
               {String(i + 1).padStart(2, '0')}
             </text>
           ))}
-          {painted}
-          {drawn.map(({name, value, rank, mark, state}, k) => {
+          {variant === 'halftone' && material.name === 'gooey' && <MeltDefs {...look} />}
+          {windowed && <WindowGhost {...look} src={own} lane={lane} count={rows.length} />}
+          {shadedBars}
+          {drawn.map((row) => {
+            const {name, mark, state, away, rising, says} = row;
             const mid = mark.y + bar / 2 + 3.5;
-            // How much of this row's words show: none while another row lies on them.
-            const near = Math.min(lane, ...drawn.slice(k + 1).map((o) => Math.abs(o.mark.y - mark.y)));
-            const opacity = Math.min(1, Math.max(0, (near / lane - 0.3) / 0.4));
             return (
-              <g key={mark.id} data-dc-mark data-active={state.active || undefined} data-selected={state.selected || undefined} opacity={opacity < 1 ? opacity : undefined}>
-                <text x={plot.x - LAYOUT.nameGap} y={mid} textAnchor="end" className="bar-day">
-                  {name.length > fits ? `${name.slice(0, Math.max(1, fits - 1))}…` : name}
-                </text>
-                <text x={plot.x + mark.width + LAYOUT.valueGap} y={mid} className="bar-day">
-                  {value}
-                </text>
-                <rect x={0} y={plot.y + rank * lane} width={width} height={lane} fill="transparent" onPointerEnter={() => point(rank)} onClick={() => toggle(rank)} />
+              <g key={mark.id} data-dc-mark data-active={state.active || undefined} data-selected={state.selected || undefined} opacity={rising || !away ? undefined : 1 - 0.7 * away}>
+                {rising && away > 0 && variant !== 'shaded' && <rect x={LAYOUT.rank} y={mark.y - 2} width={width - LAYOUT.rank} height={bar + 4} fill="var(--page-ground, Canvas)" opacity={Math.min(1, away * 3)} />}
+                <g className="ranked-row" data-dimmed={state.dimmed || undefined}>
+                  {draw(row)}
+                  <text x={plot.x - LAYOUT.nameGap} y={mid} textAnchor="end" className="bar-day">
+                    {name.length > fits ? `${name.slice(0, Math.max(1, fits - 1))}…` : name}
+                  </text>
+                  <text x={plot.x + mark.width + LAYOUT.valueGap} y={mid} className="bar-day">
+                    {says === row.value ? row.value : says.toFixed(decimals)}
+                  </text>
+                </g>
               </g>
             );
           })}
+          {/* Lanes take the pointer, not rows: a target never moves from under it. */}
+          {rows.map((_, i) => (
+            <rect key={i} x={0} y={plot.y + i * lane} width={width} height={lane} fill="transparent" onPointerEnter={() => point(i)} onClick={() => toggle(i)} />
+          ))}
         </svg>
       </div>
+      {block > 1 && <p className="ranked-note">{`1 block = ${block} ${unit}`.trim()}</p>}
     </Frame>
   );
 }

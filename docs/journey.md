@@ -60,7 +60,11 @@
 
 - **The itch:** "i would like to polish this as well, as this is the same reigerated look that every one implements for dithered experiences", about the ranked bars.
 - **The system behind it:** every bar is a light-to-dark fade in the same dot pattern. The dots decorate the bar and say nothing about the value.
-- **What we tried:** eight directions beside the current one, in `demo/prototypes/ranked-r2.html`. In each one the dots have a job: showing a picture, crumbling at the newest end, counting, or gathering at the value. The owner hasn't picked yet.
+- **What we tried:** eight directions beside the current one, in `demo/prototypes/ranked-r2.html`. In each one the dots have a job: showing a picture, crumbling at the newest end, counting, or gathering at the value. The owner's answer: "halftone is the and counted is the only one which looks like something we can ship , window is good too but other ones feels like you are forcing".
+- **What we built:** halftone, counted and window, as variants. Halftone is the default because it suits any numbers. The old fade stays as `shaded` and is no longer on the site.
+- **The move between orders:** "hey the ranked bar transition animation isn't really good". Every bar resized and moved at the same time, and rows showed through each other's dots as they crossed. It has two beats now. Lengths change in place with their numbers counting along, then rows change lanes: climbers pass in front on the page's own background, and the others fade and pass behind.
+- **What looking caught:** gooey's melting effect dropped the small dots, so its bars seemed to start halfway along and the shortest one lost its end. In the move, a lower climber could cover the new leader.
+- **The proof:** every look and material on one sheet, the three looks in dark and light with a row selected, and the move as nine captured frames. Its speed hasn't been judged live, and no tests were run.
 - **Media hook:** the sheet of nine.
 
 ## Open gaps

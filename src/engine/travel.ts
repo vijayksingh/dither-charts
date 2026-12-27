@@ -19,6 +19,8 @@ export interface TravelConfig {
   shrink: Timing;
   /** Stagger channels that start from rest (MOTION.stagger, capped). */
   stagger: boolean;
+  /** Ms each channel waits, by index; it replaces `stagger` and applies in both directions. */
+  delay?: (index: number) => number;
 }
 
 export const DATA_TRAVEL: TravelConfig = {grow: MOTION.grow, shrink: MOTION.shrink, stagger: true};
@@ -78,7 +80,7 @@ export function createTravel(config: TravelConfig = DATA_TRAVEL, clock = true): 
         if (w.to === targets[i]) return;
         const up = rising(tweenValue(w), targets[i]);
         // Opens stagger; closes go together and faster (transitions.dev §3.2).
-        retarget(w, targets[i], up ? timing.grow : timing.shrink, up ? i * gap : 0);
+        retarget(w, targets[i], up ? timing.grow : timing.shrink, timing.delay ? timing.delay(i) / 1000 : up ? i * gap : 0);
         changed = true;
       });
       if (changed && clock && !off) off = onFrame((dt) => travel.step(dt));

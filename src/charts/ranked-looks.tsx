@@ -1,0 +1,263 @@
+import {memo, useEffect, useLayoutEffect, useState, type ReactNode} from 'react';
+import {BAYER} from '../dither';
+import {gooFilter} from '../material/gooey/base';
+import type {Mark, MarkState, Ramp} from '../material/types';
+
+/* ─────────────────────────────────────────────────────────
+ * RANKED LOOKS (demo/prototypes/ranked-r2.html)
+ *
+ * The usual dithered bar is a light-to-dark fade whose dots say nothing.
+ * In these the drawing does a job:
+ *
+ *   halftone  printed dots that swell toward the value
+ *   counted   one block per unit, a bright one at every tenth
+ *   window    rows are slats over one picture; more value shows more of it
+ *
+ * A material changes the grain, never the idea: pixel prints squares and
+ * draws the picture in 8px cells, gooey lets the dots melt together and
+ * paints a smooth picture, solid cuts the picture from flat paper.
+ * Bright ends mix toward the text colour, so they hold on light pages too.
+ *
+ * Each look draws one row at a time, so the chart can stack whole rows while
+ * they change places. Dots and blocks are drawn from the row's own corner and
+ * redrawn only when its length changes; a move is one transform.
+ * ───────────────────────────────────────────────────────── */
+
+export interface LookRow {
+  mark: Mark;
+  state: MarkState;
+  /** 0..1, how far the row has answered the pointer. */
+  lift: number;
+}
+export interface LookProps {
+  id: string;
+  plot: {x: number; y: number; width: number; height: number};
+  ramp: Ramp;
+  signal: Ramp;
+  material: string;
+}
+
+const f = (n: number) => +n.toFixed(2);
+const mix = (a: string, b: string, pct: number) => `color-mix(in oklab, ${a}, ${b} ${Math.round(pct)}%)`;
+const bright = (r: Ramp) => mix(r.light, 'currentColor', 62);
+/** Paths collected by fill, so a row of many shapes is a handful of nodes. */
+class Inks {
+  private map = new Map<string, string>();
+  add(fill: string, d: string) {
+    this.map.set(fill, (this.map.get(fill) ?? '') + d);
+  }
+  nodes() {
+    return [...this.map].map(([fill, d]) => <path key={fill} d={d} fill={fill} />);
+  }
+}
+
+/* ── Halftone ─────────────────────────────────────────── */
+
+const HALFTONE = {
+  pitch: 6,
+  lines: 4,
+  from: 0.13,   // the smallest dot's radius, as a share of the pitch
+  to: 0.52,     // the largest: just touching
+  curve: 1.1,
+  tones: 8,
+  melt: 0.45,   // gooey: dots melt together past this share of the length; smaller ones stay dots
+  swell: 0.05,  // added under the pointer
+};
+
+/** Eight inks from the axis to the value: body, light, then toward the text colour. */
+const inkAt = (r: Ramp, g: number) => {
+  const step = Math.min(HALFTONE.tones - 1, Math.floor(g * HALFTONE.tones)) / (HALFTONE.tones - 1);
+  return step < 0.7 ? mix(r.body, r.light, (step / 0.7) * 100) : mix(r.light, 'currentColor', ((step - 0.7) / 0.3) * 46);
+};
+
+/** The filter gooey's dots melt through: once per chart, measured from a row's own corner. */
+export const MeltDefs = ({id, plot}: LookProps) => <defs>{gooFilter(`${id}-melt`, -8, -8, plot.width + 16, 48)}</defs>;
+
+const Dots = memo(function Dots({width: w, height, hue, lift, material, melt}: {width: number; height: number; hue: Ramp; lift: number; material: string; melt: string}) {
+  const square = material === 'pixel';
+  const goo = material === 'gooey';
+  const p = square ? 8 : HALFTONE.pitch;
+  const lines = square ? 3 : HALFTONE.lines;
+  const inks = new Inks();
+  const melted = new Inks();
+  const top = (height - lines * p) / 2;
+  for (let line = 0; line < lines; line++) {
+    // Columns are set from the value's end, so the last dot touches the exact value.
+    const off = !square && line % 2 ? p / 2 : 0;
+    for (let x = w - p / 2 - off; x > 0; x -= p) {
+      const g = x / w;
+      const r = p * (HALFTONE.from + (HALFTONE.to - HALFTONE.from) * g ** HALFTONE.curve + HALFTONE.swell * lift + (goo ? 0.04 : 0));
+      if (x - r < 0) continue;
+      const cx = f(x);
+      const cy = f(top + (line + 0.5) * p);
+      if (square) {
+        const side = Math.min(p - 1, Math.max(2, Math.round(r * 1.9)));
+        inks.add(inkAt(hue, g), `M${f(cx - side / 2)} ${f(cy - side / 2)}h${side}v${side}h${-side}z`);
+      } else {
+        const dot = `M${f(cx - r)} ${cy}a${f(r)} ${f(r)} 0 1 0 ${f(2 * r)} 0a${f(r)} ${f(r)} 0 1 0 ${f(-2 * r)} 0`;
+        inks.add(inkAt(hue, g), dot);
+        // The filter drops dots too small to melt, so the plain ones stay under it.
+        if (goo && g > HALFTONE.melt) melted.add(inkAt(hue, g), dot);
+      }
+    }
+  }
+  return (
+    <>
+      {inks.nodes()}
+      {goo && <g filter={melt}>{melted.nodes()}</g>}
+    </>
+  );
+});
+
+export function Halftone({row: {mark, state, lift}, id, ramp, signal, material}: LookProps & {row: LookRow}) {
+  return (
+    <g transform={`translate(${mark.x} ${f(mark.y)})`} shapeRendering={material === 'pixel' ? undefined : 'auto'}>
+      <Dots width={f(mark.width)} height={mark.height} hue={state.selected ? signal : ramp} lift={f(lift)} material={material} melt={`url(#${id}-melt)`} />
+    </g>
+  );
+}
+
+/* ── Counted ──────────────────────────────────────────── */
+
+const COUNTED = {height: 20, gap: 1, least: 4.5};
+
+/** Units one block stands for: 1 when there is room, else the next 1, 2 or 5 that fits. */
+export function blockSize(domain: number, width: number) {
+  const px = width / domain;
+  if (!(px > 0)) return 1;
+  for (let power = 1; ; power *= 10) for (const k of [1, 2, 5]) if (px * k * power >= COUNTED.least) return k * power;
+}
+
+const Blocks = memo(function Blocks({width, height, unit: u, hue, lift, rounded}: {width: number; height: number; unit: number; hue: Ramp; lift: number; rounded: boolean}) {
+  const round = rounded ? Math.min(2, (u - COUNTED.gap) / 2) : 0;
+  const inks = new Inks();
+  const h = COUNTED.height;
+  const y = (height - h) / 2;
+  const count = Math.ceil(width / u - 1e-3);
+  for (let i = 0; i < count; i++) {
+    // A value between two blocks ends in a part of one.
+    const w = Math.min(u - COUNTED.gap, width - i * u);
+    if (w <= 0.3) continue;
+    const base = mix(hue.shadow, hue.body, 45 + 55 * ((i % 10) / 9));
+    const fill = i === count - 1 ? bright(hue) : (i + 1) % 10 === 0 ? hue.light : lift > 0.02 ? mix(base, hue.light, 30 * lift) : base;
+    const x = f(i * u);
+    const r = Math.min(round, w / 2);
+    inks.add(fill, r ? `M${f(x + r)} ${y}h${f(w - 2 * r)}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${f(2 * r - w)}a${r} ${r} 0 0 1 ${-r} ${-r}v${2 * r - h}a${r} ${r} 0 0 1 ${r} ${-r}z` : `M${x} ${y}h${f(w)}v${h}h${f(-w)}z`);
+  }
+  return <>{inks.nodes()}</>;
+});
+
+export function Counted({row: {mark, state, lift}, plot, ramp, signal, material, domain}: LookProps & {row: LookRow; domain: number}) {
+  return (
+    <g transform={`translate(${mark.x} ${f(mark.y)})`} shapeRendering="auto">
+      <Blocks width={f(mark.width)} height={mark.height} unit={(plot.width / domain) * blockSize(domain, plot.width)} hue={state.selected ? signal : ramp} lift={f(lift)} rounded={material === 'gooey'} />
+    </g>
+  );
+}
+
+/* ── Window ───────────────────────────────────────────── */
+
+/** A picture as brightness, 0..1, at (u, v): both 0..1 from the top left. */
+export type Picture = (u: number, v: number) => number;
+
+const hash = (x: number, y: number) => {
+  let h = Math.imul((x * 374761393 + y * 668265263) ^ 0x5bd1e995, 1274126177);
+  h ^= h >>> 13;
+  h = Math.imul(h, 1103515245);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+};
+/** Smooth noise, 0..1. */
+const noise = (x: number, y: number) => {
+  const i = Math.floor(x);
+  const j = Math.floor(y);
+  const s = (t: number) => t * t * (3 - 2 * t);
+  const a = s(x - i);
+  const b = s(y - j);
+  return (hash(i, j) * (1 - a) + hash(i + 1, j) * a) * (1 - b) + (hash(i, j + 1) * (1 - a) + hash(i + 1, j + 1) * a) * b;
+};
+
+/** The default picture: a low sun over three ridges, composed for the corner that ranked rows leave open. */
+export const sunrise: Picture = (u, v) => {
+  const d = Math.hypot((u - 0.36) * 1.7, v - 0.25);
+  let t = 0.3 + 0.42 * Math.exp(-d * 3.2) + 0.1 * noise(u * 5, v * 22) * (1 - v);
+  if (d < 0.125) t = 1;
+  const far = 0.52 - 0.13 * noise(u * 4 + 3, 1) - 0.05 * noise(u * 13, 5);
+  const mid = 0.69 - 0.16 * noise(u * 3 + 9, 7) - 0.05 * noise(u * 17, 2);
+  const near = 0.89 - 0.13 * noise(u * 4 + 1, 3) - 0.06 * noise(u * 26, 8);
+  if (v > far) t = 0.64 - 0.8 * (v - far);
+  if (v > mid) t = 0.45 - 0.6 * (v - mid);
+  if (v > near) t = 0.26 - 0.4 * (v - near);
+  return t;
+};
+
+const WINDOW = {height: 28, ghost: 0.13, edge: 2};
+const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const useBeforePaint = typeof document === 'undefined' ? useEffect : useLayoutEffect;
+
+/** The picture in one ramp, drawn once per size. Empty on the server, until the first layout, and while no window needs it. */
+export function usePicture(on: boolean, picture: Picture, ramp: Ramp, material: string, width: number, height: number) {
+  const [src, setSrc] = useState('');
+  useBeforePaint(() => {
+    if (!on) return;
+    const cell = material === 'pixel' ? 8 : material === 'dither' ? 2 : 1;
+    const w = Math.ceil(width / cell);
+    const h = Math.ceil(height / cell);
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx || !w || !h) return;
+    const stops = ramp.stops.map(rgb);
+    const image = ctx.createImageData(w, h);
+    for (let y = 0, i = 0; y < h; y++) {
+      for (let x = 0; x < w; x++, i += 4) {
+        const t = Math.min(0.9999, Math.max(0, picture((x + 0.5) / w, (y + 0.5) / h))) * (stops.length - 1);
+        const lo = Math.floor(t);
+        const part = t - lo;
+        // Dither and pixel order dots, solid cuts flat shapes, anything else blends.
+        const share = material === 'dither' || material === 'pixel' ? (part > (BAYER[(y & 7) * 8 + (x & 7)] + 0.5) / 64 ? 1 : 0) : material === 'solid' ? Math.round(part * 2) / 2 : part;
+        for (let c = 0; c < 3; c++) image.data[i + c] = stops[lo][c] + (stops[lo + 1][c] - stops[lo][c]) * share;
+        image.data[i + 3] = 255;
+      }
+    }
+    ctx.putImageData(image, 0, 0);
+    setSrc(canvas.toDataURL());
+  }, [on, picture, ramp, material, width, height]);
+  return src;
+}
+
+type Frame = LookProps['plot'];
+/** Where the picture sits. Whole cells: the last column and row run past the plot instead of shrinking every cell. */
+function placeOf(plot: Frame, material: string) {
+  const cell = material === 'pixel' ? 8 : material === 'dither' ? 2 : 1;
+  return {x: plot.x, y: plot.y, width: Math.ceil(plot.width / cell) * cell, height: Math.ceil(plot.height / cell) * cell, preserveAspectRatio: 'none', style: {imageRendering: 'pixelated' as const}};
+}
+
+/** The rest of the picture, barely there: what a larger value would show. */
+export function WindowGhost({id, plot, material, src, lane, count}: LookProps & {src: string; lane: number; count: number}) {
+  return (
+    <g>
+      <clipPath id={`${id}-slats`}>
+        {Array.from({length: count}, (_, i) => (
+          <rect key={i} x={plot.x} y={plot.y + i * lane + (lane - WINDOW.height) / 2} width={plot.width} height={WINDOW.height} />
+        ))}
+      </clipPath>
+      <image {...placeOf(plot, material)} href={src || undefined} clipPath={`url(#${id}-slats)`} opacity={WINDOW.ghost} />
+    </g>
+  );
+}
+
+/** One slat. The picture stays put, so a row that moves uncovers a different part of it. */
+export function Window({row: {mark, lift}, id, plot, ramp, material, src}: LookProps & {row: LookRow; src: string}): ReactNode {
+  const round = material === 'gooey' ? 4 : 0;
+  const y = f(mark.y + (mark.height - WINDOW.height) / 2);
+  const slat = <rect x={mark.x} y={y} width={f(mark.width)} height={WINDOW.height} rx={round} />;
+  return (
+    <g>
+      <clipPath id={`${mark.id}-slat`}>{slat}</clipPath>
+      <image {...placeOf(plot, material)} href={src || undefined} clipPath={`url(#${mark.id}-slat)`} />
+      {lift > 0.02 && <g fill={ramp.highlight} opacity={0.14 * lift}>{slat}</g>}
+      {!round && mark.width > WINDOW.edge && <rect x={mark.x + mark.width - WINDOW.edge} y={y} width={WINDOW.edge} height={WINDOW.height} fill="currentColor" />}
+    </g>
+  );
+}

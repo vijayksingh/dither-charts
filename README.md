@@ -46,6 +46,19 @@ Bar and line charts print every label. Pass `tickLabel` to shorten long ones, su
 
 ### Ranked bars and donut
 
+`RankedChart` has four looks, set with `variant`:
+
+| Variant | Bars |
+| --- | --- |
+| `halftone` | Printed dots that swell toward the value (the default) |
+| `counted` | One block for each unit, with every tenth one bright. When there isn't room, a block stands for more and a note says how many |
+| `window` | Rows are slats over one picture, and a larger value uncovers more of it |
+| `shaded` | A plain bar in the chosen material |
+
+`window` draws a sunrise unless you pass `picture`, a function that returns brightness from 0 to 1 at a point: `(u, v) => 1 - v` is light at the top and dark at the bottom.
+
+When the order changes, bars first change length in place, then rows move to their new lanes.
+
 `RankedChart` identifies rows by name, so a selected row keeps its colour when it moves. Its `selected` and `onSelectedChange` use the name. The other charts use the index.
 
 `DonutChart` has four variants, set with `variant`:

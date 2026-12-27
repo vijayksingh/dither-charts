@@ -12,7 +12,7 @@ import {ramp, SIGNAL} from '../src/material/ramp';
 import type {PaletteName} from '../src/palettes';
 
 import {ForecastChart} from '../src/charts/ForecastChart';
-import {RankedChart} from '../src/charts/RankedChart';
+import {RankedChart, type RankedVariant} from '../src/charts/RankedChart';
 import {DonutChart, type DonutVariant} from '../src/charts/DonutChart';
 import {CALENDAR, CALENDAR_MAX, PERIODS, RANKINGS, STORAGE, WEEKS} from './samples';
 import {KitSpecimen} from './KitSpecimen';
@@ -64,9 +64,11 @@ function Steps({at, onStep}: {at: number; onStep: (at: number) => void}) {
   );
 }
 
+const LOOKS: RankedVariant[] = ['halftone', 'counted', 'window', 'shaded'];
 const VARIANTS: DonutVariant[] = ['flat', 'raised', 'stepped', 'textured'];
 
 function ChartPage() {
+  const [look, setLook] = useState<RankedVariant>('halftone');
   const [variant, setVariant] = useState<DonutVariant>('raised');
   const [ranking, setRanking] = useState(0);
   const [share, setShare] = useState(0);
@@ -132,7 +134,14 @@ function ChartPage() {
           <LineChart data={days} x="label" y="value" tickLabel={(d) => d.short} unit="lessons" title="Lessons completed" caption={caption} material={chosen} palette={palette} />
         </Card>
         <Card name="Ranked bars" text="Rows move to their new places when the order changes." actions={<Steps at={ranking} onStep={setRanking} />}>
-          <RankedChart data={RANKINGS[ranking].topics} x="topic" y="lessons" unit="lessons" title="Lessons by topic" caption={RANKINGS[ranking].caption} material={chosen} palette={palette} />
+          <div className="segmented" role="group" aria-label="Ranked bars variant">
+            {LOOKS.map((v) => (
+              <button key={v} aria-pressed={look === v} onClick={() => setLook(v)}>
+                {v}
+              </button>
+            ))}
+          </div>
+          <RankedChart variant={look} data={RANKINGS[ranking].topics} x="topic" y="lessons" unit="lessons" title="Lessons by topic" caption={RANKINGS[ranking].caption} material={chosen} palette={palette} />
         </Card>
         <Card name="Donut" text="Each segment’s share of the total." actions={<Steps at={share} onStep={setShare} />}>
           <div className="segmented" role="group" aria-label="Donut variant">

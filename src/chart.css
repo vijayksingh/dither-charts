@@ -245,6 +245,23 @@
   opacity: 0.7;
 }
 
+.ranked-row {
+  transition: opacity 160ms ease-out;
+}
+.ranked-row[data-dimmed] {
+  opacity: 0.45;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ranked-row {
+    transition: none;
+  }
+}
+.ranked-note {
+  margin: 6px 0 0;
+  color: var(--dc-label);
+  font: 11px var(--dc-font-num);
+}
+
 /* ── Donut ────────────────────────────────────────────── */
 .donut-body {
   display: flex;

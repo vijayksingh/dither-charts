@@ -1,0 +1,16 @@
+# Changelog
+
+What changed in each version of `@unlocalhosted/dither-charts`. Changes to the icons and the website are at [dithered.dev/changelog](https://dithered.dev/changelog).
+
+## 0.1.0 (2026-12-27)
+
+The first version has 13 SVG charts for React 18 and later.
+
+- Nine everyday charts: `BarChart`, `LineChart`, `RankedChart`, `DonutChart`, `StackedChart`, `ScatterChart`, `RadarChart`, `GaugeChart` and `CalendarChart`.
+- Three for comparing models: `MultiLineChart`, `IntervalChart` for scores with a 95% range, and `MatrixChart` for several measures at once.
+- `ForecastChart` draws the days ahead as dust that is dense where a value is likely. Drag the day back to compare an old forecast with what happened, or drag the limit to see when the value may reach it.
+- Every chart comes in dither, pixel, gooey and solid. You import only the material you use.
+- Bar, line, ranked and forecast charts have four looks: halftone, counted, window and shaded. The donut has its own four: raised, flat, stepped and textured.
+- Use a named palette or five colors of your own. The named ones have separate inks for light and dark pages.
+- Children replace a chart's layout, with parts such as `ChartTitle`, `ChartValue`, `ChartPlot` and `ChartReference`.
+- Arrow keys read the values, and the charts follow the visitor's reduced-motion setting.

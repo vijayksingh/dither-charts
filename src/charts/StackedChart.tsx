@@ -111,7 +111,8 @@ function Stacked<T>({data, x, y, names: called, title, caption, unit = '', forma
       const v = Math.max(0, row[s] ?? 0);
       const tall = (base - vy(share ? (totals[i] ? (v / totals[i]) * 100 : 0) : v)) / height;
       const each = grouped ? wide / y.length : wide;
-      at[s] = [(step - wide) / 2 + (grouped ? place * each : 0), each, grouped ? 0 : from, tall];
+      // Places across are shares of a step, so a change of width isn't a change of data.
+      at[s] = [((step - wide) / 2 + (grouped ? place * each : 0)) / step, each / step, grouped ? 0 : from, tall];
       from += tall;
     });
     targets.push(...at.flat());
@@ -176,7 +177,10 @@ function Stacked<T>({data, x, y, names: called, title, caption, unit = '', forma
                   <g key={labels[i]} className="dc-mark" data-dimmed={(active !== null && active !== i) || undefined}>
                     {y.map((key, s) => {
                       const c = (i * y.length + s) * CHANNELS;
-                      const [dx = 0, w = 0, from = 0, tall = 0] = [now[c], now[c + 1], now[c + 2], now[c + 3]];
+                      const dx = (now[c] ?? 0) * step;
+                      const w = (now[c + 1] ?? 0) * step;
+                      const from = now[c + 2] ?? 0;
+                      const tall = now[c + 3] ?? 0;
                       const h = tall * height;
                       // The gap is cut from the top of each part, and from the side when they stand in a group.
                       const shownHeight = Math.max(0, h - (grouped ? 0 : Math.min(LAYOUT.gap, h / 2)));

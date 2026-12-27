@@ -18,7 +18,7 @@ import {f, HALFTONE, inkAt, Inks, mix} from './looks';
  * ───────────────────────────────────────────────────────── */
 
 const GAUGE = {
-  width: 300,
+  width: 356,
   height: 214,
   inner: 88,
   outer: 124,

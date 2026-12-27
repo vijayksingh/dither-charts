@@ -1,25 +1,33 @@
-import {DIM, LIFT, polar, sectorPath, SIGNAL_TONE, toneOf} from '../sector';
+import {DIM, FACE, LIFT, sectorPath, toneOf, veil} from '../sector';
 import type {Painter} from '../types';
 
 const GAP = 4;
-const CAP = 2;
 
-/** Donut: one flat tone per segment, and a lighter cap on its value edge, the clockwise end. */
+/** Donut: each segment a flat face in its own ramp, on a wall in the same ramp's shadow. */
 export const donut: Painter = {
   shapes: ['sector'],
-  paint(mark, state, _memory, {ramp, signal}) {
-    const arc = mark.arc!;
-    const d = sectorPath(arc, GAP);
-    if (!d) return null;
-    const hue = state.selected ? signal : ramp;
-    const tone = (state.selected ? SIGNAL_TONE : (mark.tone ?? 0.6)) + (state.active ? LIFT : state.dimmed ? DIM : 0);
-    const {inner, outer, to} = arc;
-    const at = (px: number, r: number) => polar(arc, to - Math.asin(px / r), r).join(' ');
+  // Faces are drawn after every wall, so no wall covers a neighbour's face.
+  paintGroup(marks, states, _memories, _nodes, ctx) {
+    const segments = marks.flatMap((mark, i) => {
+      const arc = mark.arc!;
+      const d = sectorPath(arc, GAP);
+      if (!d) return [];
+      const hue = mark.ramp ?? ctx.ramp;
+      return [{id: mark.id, d, hue, at: `translate(${arc.dx} ${arc.dy})`, arc, fill: mark.texture ?? toneOf(hue, FACE + (states[i].active ? LIFT : states[i].dimmed ? DIM : 0)), over: mark.texture ? veil(hue, states[i]) : null}];
+    });
     return (
-      <g key={mark.id} shapeRendering="auto">
-        <path d={d} fill={toneOf(hue, tone)} />
-        <path d={`M${at(GAP / 2 + CAP, outer)}L${at(GAP / 2, outer)}L${at(GAP / 2, inner)}L${at(GAP / 2 + CAP, inner)}Z`} fill={toneOf(hue, tone + 0.2)} />
+      <g shapeRendering="auto">
+        {segments.map(({id, d, hue, arc}) =>
+          Array.from({length: Math.ceil(arc.depth)}, (_, s) => <path key={`${id}${s}`} d={d} transform={`translate(${arc.dx} ${arc.dy + arc.depth - s})`} fill={hue.shadow} />),
+        )}
+        {segments.map(({id, d, at, fill, over}) => (
+          <g key={id} transform={at}>
+            <path d={d} fill={fill} />
+            {over && <path d={d} {...over} />}
+          </g>
+        ))}
       </g>
     );
   },
+  paint: () => null,
 };

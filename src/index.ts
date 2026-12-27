@@ -36,7 +36,7 @@ export type {CalendarChartProps} from './charts/CalendarChart';
 export {RankedChart} from './charts/RankedChart';
 export type {RankedChartProps} from './charts/RankedChart';
 export {DonutChart} from './charts/DonutChart';
-export type {DonutChartProps} from './charts/DonutChart';
+export type {DonutChartProps, DonutVariant} from './charts/DonutChart';
 export {ForecastChart} from './charts/ForecastChart';
 export type {ForecastChartProps} from './charts/ForecastChart';
 export {forecastFrom, chanceAt, chanceBy, firstDayBy} from './forecast';

@@ -30,9 +30,11 @@ export interface Mark {
   /** A `cell`'s value as a share of the scale's top, 0..1 (travelled). 0 is an empty day. */
   level?: number;
   /** A `sector`'s ring segment: centre, radii in px, and angles in radians clockwise from 12 o'clock (travelled). */
-  arc?: {cx: number; cy: number; inner: number; outer: number; from: number; to: number};
-  /** A `sector`'s place on the ramp, 0..1: one tone per segment, lightest for the largest. */
-  tone?: number;
+  arc?: {cx: number; cy: number; inner: number; outer: number; from: number; to: number; /** px the segment has moved from its place in the ring. */ dx: number; dy: number; /** px of side wall below its face. */ depth: number};
+  /** A mark's own ramp, when color tells marks apart (a donut's segments). Otherwise the chart's. */
+  ramp?: Ramp;
+  /** A texture that replaces the mark's tone, when texture tells marks apart: any SVG fill (material/texture.tsx). */
+  texture?: string;
 }
 
 /** What a mark means right now. Each material decides what that looks like. */

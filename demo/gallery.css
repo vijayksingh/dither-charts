@@ -83,6 +83,7 @@ body:has(.gallery) {
 .card[data-wide] .stage { padding-inline: 36px; }
 .card:last-child .stage { justify-content: center; }
 .stage > :not(.corners) { min-width: 0; margin: 0; }
+.stage > .segmented { width: max-content; margin-bottom: 26px; }
 .corners { position: absolute; inset: 14px; opacity: 0; pointer-events: none; transition: opacity 250ms; }
 .corners i { position: absolute; width: 3px; height: 3px; border-radius: 1px; background: var(--line-strong); }
 .corners i:nth-child(1) { top: 0; left: 0; }

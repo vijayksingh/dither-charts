@@ -48,6 +48,17 @@ Bar and line charts print every label. Pass `tickLabel` to shorten long ones, su
 
 `RankedChart` identifies rows by name, so a selected row keeps its colour when it moves. Its `selected` and `onSelectedChange` use the name. The other charts use the index.
 
+`DonutChart` has four variants, set with `variant`:
+
+| Variant | Segments |
+| --- | --- |
+| `flat` | A palette each |
+| `raised` | A palette each, on a thick edge (the default) |
+| `stepped` | Raised, and a larger share reaches further out. The area grows faster than the value, so use it for emphasis |
+| `textured` | Raised, in one palette with a pattern each. It doesn't rely on color |
+
+`palette` picks the first segment's palette and the rest follow. Pass `palettes` to choose every one. Patterns repeat after six segments.
+
 Both charts take the width they are given, up to 560px. In a narrow space, the donut's list moves below the ring.
 
 ### Forecast

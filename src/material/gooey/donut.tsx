@@ -1,22 +1,19 @@
 import type {ReactNode} from 'react';
-import {retarget, tween, tweenValue} from '../../engine/motion';
-import {DIM, LIFT, polar, SIGNAL_TONE, TAU, toneOf, type Arc} from '../sector';
-import type {Mark, Painter} from '../types';
-import {blobTiming, GOOEY, gooFilter, initLiquid, initSelection, stepLiquid, stepSelection, type LiquidMemory, type Selection, type Tuned} from './base';
+import {tweenValue} from '../../engine/motion';
+import {DIM, FACE, LIFT, polar, TAU, toneOf, veil, type Arc} from '../sector';
+import type {Painter} from '../types';
+import {initLiquid, stepLiquid, type LiquidMemory, type Tuned} from './base';
 
 /* ─────────────────────────────────────────────────────────
- * GOOEY · DONUT (demo/prototypes/donut.html)
+ * GOOEY · DONUT (demo/prototypes/donut-r2.html, 3 · Raised)
  *
- * Liquid in a ring-shaped tube: one slug per segment, both ends free
- * surfaces whose walls meet the value while the middle dips back. Lit from
- * the top-left and deeper toward the hole; a glint only on the free surfaces.
- *
- *   hover    the slug swells a little, the others darken a step
- *   select   the old slug drains into a pipe just outside the ring, a goo
- *            blob runs the short way round, and the new slug fills
+ * Liquid in a deep ring-shaped tube: one slug per segment, each its own
+ * colour, both ends free surfaces whose walls meet the value while the middle
+ * dips back. Lit from the top-left and deeper toward the hole, with a glint
+ * only on the free surfaces. Under the pointer a slug swells a little.
  * ───────────────────────────────────────────────────────── */
 
-const RING = {gap: 6, meniscus: 1.4, swell: 2.5, pipe: 9, half: 0.1, glint: 0.55};
+const RING = {gap: 6, meniscus: 1.4, swell: 2, glint: 0.55};
 const f = (n: number) => +n.toFixed(2);
 
 function slug(arc: Arc, inner: number, outer: number) {
@@ -38,100 +35,60 @@ function slug(arc: Arc, inner: number, outer: number) {
   };
 }
 
-const middle = (mark: Mark) => (mark.arc!.from + mark.arc!.to) / 2;
-
-/** The blob runs the short way round the pipe; `l` and `r` are its two ends, in radians. */
-function ringBlob(from: Mark, to: Mark, _a: number, _b: number, trail: number) {
-  const a = middle(from);
-  let b = middle(to);
-  if (b - a > Math.PI) b -= TAU;
-  else if (a - b > Math.PI) b += TAU;
-  const clockwise = b > a;
-  const timing = blobTiming();
-  const l = tween(a - RING.half);
-  const r = tween(a + RING.half);
-  retarget(l, b - RING.half, timing, clockwise ? trail : 0);
-  retarget(r, b + RING.half, timing, clockwise ? 0 : trail);
-  return {l, r};
-}
-
-export function donut(t: Tuned): Painter<LiquidMemory, Selection> {
-  const select = stepSelection(t, ringBlob);
-  // The slugs don't slosh: their level is an angle, and hover is the only thing this step moves.
-  const step = stepLiquid({...t, slosh: false});
+export function donut(t: Tuned): Painter<LiquidMemory> {
   return {
     shapes: ['sector'],
     init: initLiquid,
-    step,
-    initGroup: initSelection,
-    stepGroup: (marks, states, _memories, g, ctx) => select(marks, states, g, ctx),
+    // The slugs don't slosh: their level is an angle, and hover is the only thing this step moves.
+    step: stepLiquid({...t, slosh: false}),
 
-    paintGroup(marks, states, memories, _nodes, ctx, g) {
-      const {ramp, signal} = ctx;
+    paintGroup(marks, states, memories, _nodes, ctx) {
       const id = `${ctx.id}-ring`;
-      const {cx, cy, inner, outer} = marks[0].arc!;
+      const {cx, cy, inner} = marks[0].arc!;
+      const outer = Math.max(...marks.map((m) => m.arc!.outer));
       const reach = outer + RING.swell;
       const light = {gradientUnits: 'userSpaceOnUse' as const, x1: cx - outer, y1: cy - outer, x2: cx + outer, y2: cy + outer};
       const defs: ReactNode[] = [];
-      const slugs: ReactNode[] = [];
-      const fill = Math.min(1, Math.max(0, tweenValue(g.fill)));
-
+      const walls: ReactNode[] = [];
+      const faces: ReactNode[] = [];
       marks.forEach((mark, i) => {
+        const arc = mark.arc!;
+        const hue = mark.ramp ?? ctx.ramp;
         const hover = tweenValue(memories[i].hover);
-        const swell = hover * RING.swell;
-        const near = inner - swell;
-        const far = outer + swell;
-        const shape = slug(mark.arc!, near, far);
+        const shape = slug(arc, inner - hover * RING.swell, arc.outer + hover * RING.swell);
         if (!shape) return;
-        const tone = (mark.tone ?? 0.6) + (states[i].dimmed && !states[i].active ? DIM : hover * LIFT);
+        const tone = FACE + (states[i].dimmed && !states[i].active ? DIM : hover * LIFT);
         defs.push(
           <linearGradient key={i} id={`${id}-${i}`} {...light}>
-            <stop offset="0" stopColor={toneOf(ramp, tone + 0.16)} />
-            <stop offset=".5" stopColor={toneOf(ramp, tone)} />
-            <stop offset="1" stopColor={toneOf(ramp, tone - 0.13)} />
+            <stop offset="0" stopColor={toneOf(hue, tone + 0.16)} />
+            <stop offset=".5" stopColor={toneOf(hue, tone)} />
+            <stop offset="1" stopColor={toneOf(hue, tone - 0.1)} />
           </linearGradient>,
         );
-        // The signal liquid stands against the outer wall while it fills or drains.
-        const level = i === g.selected ? fill : g.drain?.index === i ? tweenValue(g.drain.level) : 0;
-        const poured = level > 0.01 ? slug(mark.arc!, far - (far - near) * level, far) : null;
-        slugs.push(
-          <g key={mark.id}>
-            <path d={shape.d} fill={`url(#${id}-${i})`} />
-            {poured && <path d={poured.d} fill={`url(#${id}-signal)`} />}
+        const over = mark.texture ? veil(hue, states[i]) : null;
+        const steps = Math.ceil(arc.depth);
+        for (let s = 0; s < steps; s++) walls.push(<path key={`${i}w${s}`} d={shape.d} transform={`translate(${f(arc.dx)} ${f(arc.dy + arc.depth - s)})`} fill={toneOf(hue, 0.18 + (0.16 * s) / steps)} />);
+        faces.push(
+          <g key={mark.id} transform={`translate(${f(arc.dx)} ${f(arc.dy)})`}>
+            <path d={shape.d} fill={mark.texture ?? `url(#${id}-${i})`} />
+            {over && <path d={shape.d} {...over} />}
             <path d={shape.d} fill={`url(#${id}-depth)`} />
-            <path d={shape.surfaces} fill="none" stroke={ramp.highlight} strokeWidth={1} strokeLinecap="round" strokeOpacity={RING.glint * (0.6 + 0.2 * hover)} />
+            <path d={shape.surfaces} fill="none" stroke={hue.highlight} strokeWidth={1} strokeLinecap="round" strokeOpacity={RING.glint * (0.6 + 0.2 * hover)} />
           </g>,
         );
       });
-
-      let blob: ReactNode = null;
-      if (g.blob) {
-        const ends = [tweenValue(g.blob.l), tweenValue(g.blob.r)];
-        const lo = Math.min(...ends);
-        const hi = Math.max(...ends);
-        const pipe = outer + RING.pipe;
-        const at = (a: number) => polar(marks[0].arc!, a, pipe).join(' ');
-        blob = <path d={`M${at(lo)}A${pipe} ${pipe} 0 ${hi - lo > Math.PI ? 1 : 0} 1 ${at(hi)}`} fill="none" stroke={toneOf(signal, SIGNAL_TONE)} strokeWidth={GOOEY.blob.height} strokeLinecap="round" />;
-      }
-      const box = outer + 20;
       return (
         <g shapeRendering="auto">
           <defs>
             {defs}
-            <linearGradient id={`${id}-signal`} {...light}>
-              <stop offset="0" stopColor={toneOf(signal, SIGNAL_TONE + 0.14)} />
-              <stop offset=".5" stopColor={toneOf(signal, SIGNAL_TONE)} />
-              <stop offset="1" stopColor={toneOf(signal, SIGNAL_TONE - 0.14)} />
-            </linearGradient>
             <radialGradient id={`${id}-depth`} gradientUnits="userSpaceOnUse" cx={cx} cy={cy} r={reach}>
-              <stop offset={(inner - RING.swell) / reach} stopColor={ramp.deep} stopOpacity=".34" />
-              <stop offset={(inner + outer) / 2 / reach} stopColor={ramp.deep} stopOpacity=".06" />
-              <stop offset="1" stopColor={ramp.highlight} stopOpacity=".1" />
+              <stop offset={(inner - RING.swell) / reach} stopColor="#000" stopOpacity=".26" />
+              <stop offset={(inner + outer) / 2 / reach} stopColor="#000" stopOpacity=".04" />
+              <stop offset="1" stopColor="#fff" stopOpacity=".1" />
             </radialGradient>
-            {blob && gooFilter(`${id}-goo`, cx - box, cy - box, 2 * box, 2 * box)}
           </defs>
-          {slugs}
-          {blob && <g filter={`url(#${id}-goo)`}>{blob}</g>}
+          {walls}
+          {faces}
         </g>
       );
     },

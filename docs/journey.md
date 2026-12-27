@@ -46,6 +46,16 @@
 - **The proof:** both charts were looked at in four materials, with a row and a segment selected, before and after a change of data. No tests were run, and the code hasn't been type-checked yet.
 - **Media hook:** pin Trees, then step from October to November and watch it climb from fourth to second.
 
+### The donut got four looks (2026-12-27)
+
+- **The itch:** "the donut chart just doesn't feel that good to me, like everything looks the same".
+- **The system behind it:** a rule carried over from bars said a second color means a second set of data. In a donut each segment is its own thing, so one palette in five shades only made five subjects look alike. It was also the one flat chart in the library.
+- **What we tried:** five directions drawn side by side with the current one, in `demo/prototypes/donut-r2.html`. The owner liked four: "allow to choose few of these variations natively i liked 1 , 3, 4 and 5".
+- **The fix:** `variant` takes flat, raised, stepped or textured, in every material. Color or pattern names the segments, so a selected one slides out of the ring instead of changing color.
+- **What looking caught:** the pink palette's shadow is blue, which gave the last segment a wall that belonged to another color. Orange took its place.
+- **The proof:** all sixteen combinations of variant and material were looked at on one sheet. No tests were run, and the code hasn't been type-checked yet.
+- **Media hook:** one ring stepping through the four variants.
+
 ## Open gaps
 
 - Bar and line charts print every label, so long ones overlap unless `tickLabel` shortens them. The chart should drop the labels that don't fit.

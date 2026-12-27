@@ -13,7 +13,7 @@ import type {PaletteName} from '../src/palettes';
 
 import {ForecastChart} from '../src/charts/ForecastChart';
 import {RankedChart} from '../src/charts/RankedChart';
-import {DonutChart} from '../src/charts/DonutChart';
+import {DonutChart, type DonutVariant} from '../src/charts/DonutChart';
 import {CALENDAR, CALENDAR_MAX, PERIODS, RANKINGS, STORAGE, WEEKS} from './samples';
 import {KitSpecimen} from './KitSpecimen';
 import {Bench} from './Bench';
@@ -64,7 +64,10 @@ function Steps({at, onStep}: {at: number; onStep: (at: number) => void}) {
   );
 }
 
+const VARIANTS: DonutVariant[] = ['flat', 'raised', 'stepped', 'textured'];
+
 function ChartPage() {
+  const [variant, setVariant] = useState<DonutVariant>('raised');
   const [ranking, setRanking] = useState(0);
   const [share, setShare] = useState(0);
   const [period, setPeriod] = useState(1);
@@ -132,7 +135,14 @@ function ChartPage() {
           <RankedChart data={RANKINGS[ranking].topics} x="topic" y="lessons" unit="lessons" title="Lessons by topic" caption={RANKINGS[ranking].caption} material={chosen} palette={palette} />
         </Card>
         <Card name="Donut" text="Each segment’s share of the total." actions={<Steps at={share} onStep={setShare} />}>
-          <DonutChart data={WEEKS[share].subjects} x="subject" y="hours" unit="hours" title="Study time" caption={WEEKS[share].caption} material={chosen} palette={palette} />
+          <div className="segmented" role="group" aria-label="Donut variant">
+            {VARIANTS.map((v) => (
+              <button key={v} aria-pressed={variant === v} onClick={() => setVariant(v)}>
+                {v}
+              </button>
+            ))}
+          </div>
+          <DonutChart data={WEEKS[share].subjects} x="subject" y="hours" unit="hours" title="Study time" variant={variant} caption={WEEKS[share].caption} material={chosen} palette={palette} />
         </Card>
         <Card wide name="Calendar" text="One tile for each day, with weeks as columns.">
           <CalendarChart data={CALENDAR} x="date" y="lessons" max={CALENDAR_MAX} unit="lessons" title="Lessons completed" caption="22 Jun – 5 Nov" material={chosen} palette={palette} />

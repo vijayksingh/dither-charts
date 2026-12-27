@@ -1,13 +1,19 @@
-import type {Mark, Ramp} from './types';
+import type {Mark, MarkState, Ramp} from './types';
 
 /* Ring geometry and tones shared by every material's donut (demo/prototypes/donut.html). */
 
 export const TAU = 2 * Math.PI;
-/** Tone added to the segment under the pointer, and taken from the others. Together they clear the next segment's tone. */
-export const LIFT = 0.09;
-export const DIM = -0.11;
-/** The selected segment's tone on the signal ramp. */
-export const SIGNAL_TONE = 0.62;
+/** A segment's tone on its own ramp: between body and light, where the palettes differ most. */
+export const FACE = 0.66;
+/** Tone added to the segment under the pointer, and taken from the others. */
+export const LIFT = 0.08;
+export const DIM = -0.16;
+
+/** What is laid over a textured segment, which has no tone to change: light when active, dark when dimmed. */
+export function veil(ramp: Ramp, state: MarkState) {
+  if (state.active) return {fill: ramp.highlight, opacity: 0.16};
+  return state.dimmed ? {fill: ramp.deep, opacity: 0.45} : null;
+}
 
 export type Arc = NonNullable<Mark['arc']>;
 

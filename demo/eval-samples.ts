@@ -2,7 +2,7 @@
 
 /** The length of task each model finishes half the time, in hours of human work, with 95% ranges. METR, Time Horizon 1.1, CC BY 4.0: https://metr.org/time-horizons/ */
 export const HORIZONS = ([['Claude Opus 4.6', 718.8, 316.7, 3633.8], ['Gemini 3.1 Pro', 384.1, 233.5, 694.8], ['GPT-5.2', 352.2, 198.1, 815.2], ['GPT-5.4', 341.7, 186.6, 768.8], ['Claude Opus 4.5', 293, 161.7, 623.7], ['Gemini 3 Pro', 224.3, 139.6, 379.2], ['o3', 119.7, 74.6, 190.9], ['GPT-4o', 7, 4, 12.9]] as const).map(([model, ...minutes]) => {
-  const [hours, low, high] = minutes.map((m) => +(m / 60).toFixed(1));
+  const [hours, low, high] = minutes.map((m) => Number((m / 60).toPrecision(2)));
   return {model, hours, low, high};
 });
 

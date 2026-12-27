@@ -177,7 +177,7 @@ function Trace<T>({data, x, start, end, kind: kindOf, lane: laneOf, idle, failed
 
   const labels = waterfall ? steps.map((s) => s.name) : who;
   const longest = Math.max(0, ...labels.map((l) => l.length)) * LAYOUT.char;
-  const names = longest ? Math.min(LAYOUT.names.max, Math.max(LAYOUT.names.min, longest), Math.max(LAYOUT.names.min, measured * 0.28)) : 0;
+  const names = longest ? Math.min(LAYOUT.names.max, Math.max(LAYOUT.names.min, longest), Math.max(LAYOUT.names.min, measured * (waterfall ? 0.42 : 0.28))) : 0;
   const left = Math.ceil(names + (longest ? LAYOUT.nameGap : 4));
   const width = Math.max(120, measured - left - LAYOUT.right);
   const vx = linearScale([0, last || 1], [0, width], {nice: false, count: width < 320 ? 3 : 6});

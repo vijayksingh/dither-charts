@@ -128,9 +128,19 @@
 - **Where does it stop working?** `MultiLineChart`, for success by length of task. It also closes the oldest gap in the library, a chart with several lines.
 - **What did the agent do?** `TraceChart` lays steps along time, one lane per agent, stacked where they ran at once. A failed step is hollow with a cross.
 - **What looking caught:** names on the cost frontier ran into each other, so one that would touch another now waits for the pointer. Rows changing places in the matrix showed through each other's dots.
-- **The data:** the models and scores in the examples are made up. None is a real result.
 - **Not checked:** not type-checked or built, and neon hasn't reviewed it.
-- **Media hook:** pressing Research in the matrix and watching Wren climb from third to first. Page: `#evals` in the demo.
+- **Media hook:** pressing Predictability in the matrix and watching the rows change places. Page: `#evals` in the demo.
+
+### A real run, played back (2026-12-27)
+
+- **The itch:** "make the example carry real name and semantically real tasks", "dont confuse them with random names", and "animate the agent runs ... show it across time", with an offer: "you can go through my logs to simulate a real agent run".
+- **The system behind it:** the first examples had models called Heron and Otter, because we didn't want to print scores we had made up beside real names. Real names needed real scores, so the answer was to go and get them.
+- **The models:** task lengths, success curves and runs per task are METR's published data (CC BY 4.0). Scores, costs and minutes are Artificial Analysis's. Reliability is Princeton HAL's. All were read on 27 December 2026, and the sources are in `demo/eval-samples.ts`.
+- **The run:** no simulation was needed. On 4 November a lead agent gave four agents one chart each to prototype for this library, reviewed the drafts and sent three round again. The session logs had every call with its time. 88 steps in 12 minutes and 2 seconds, two of them failed calls.
+- **What we did to it:** calls of one kind in a row became one step, and we wrote the steps' names. The time spent writing a call belongs to that step. Long gaps before a call are shown as Thinking.
+- **Playback:** steps appear when they start and grow until they end, and each agent's current step is written over its bar. The whole run plays in 14 seconds, with a slider to stop anywhere. It plays once when first seen, and not at all for visitors who ask for less motion.
+- **What looking caught:** waiting was the loudest pattern on the chart, because it is the longest step. It is faint dots now, and the lead's twelve minutes read as what they were: mostly waiting, then a burst of reviews.
+- **Media hook:** the lanes playing from start to finish.
 
 ## Open gaps
 

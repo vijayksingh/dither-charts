@@ -164,13 +164,13 @@ A matrix compares models on several benchmarks. Press a column's name to rank by
 
 ```tsx
 <MatrixChart data={benchmarks} x="model" y={['coding', 'maths']} title="By benchmark" />
-<MatrixChart data={tasks} x="task" y={['heron', 'otter']} variant="counted" of={5} title="Five tries each" />
+<MatrixChart data={tasks} x="task" y={['opus', 'gpt']} variant="counted" of={6} title="Six runs at each task" />
 ```
 
-A trace takes one row of data for each step. `variant="waterfall"` gives each step a line of its own.
+A trace takes one row of data for each step. `variant="waterfall"` gives each step a line of its own, and `idle` names the kind that is waiting. `playable` adds a play button and a slider, `autoPlay` plays the run once when it is first seen, and `playFor` sets how many seconds that takes.
 
 ```tsx
-<TraceChart data={steps} x="step" start="start" end="end" kind="kind" lane="agent" failed="failed" title="One agent run" />
+<TraceChart data={steps} x="step" start="start" end="end" kind="kind" lane="agent" idle="Waiting" failed="failed" playable autoPlay title="Four agents, one chart each" />
 ```
 
 Pressing a series in a stacked chart's legend moves it down to the axis, where it can be compared from bar to bar. `series`, `defaultSeries` and `onSeriesChange` control it.

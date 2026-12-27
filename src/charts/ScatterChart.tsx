@@ -28,7 +28,7 @@ import {Legend, seriesPalettes} from './series';
  *             one on it that is at least as good both ways. Needs `better`.
  * ───────────────────────────────────────────────────────── */
 
-const LAYOUT = {headroom: 14, labelHeight: 22, right: 14, inset: 10};
+const LAYOUT = {headroom: 14, named: 26, labelHeight: 22, right: 14, inset: 10};
 const POINT = {radius: 4.5, active: 6.5, reach: 44};
 const CLOUD = {
   pitch: 6,
@@ -185,11 +185,13 @@ function Scatter<T>({data, x, y, name, group, title, caption, unit = '', xUnit =
   const {say, withUnit} = writer(format, locale, unit);
   const across = writer(xFormat, locale, xUnit);
 
+  // Names on the frontier stand above their points.
+  const headroom = variant === 'frontier' && better?.y !== 'lower' ? LAYOUT.named : LAYOUT.headroom;
   const range = (values: number[]): [number, number] => (values.length ? [Math.min(...values), Math.max(...values)] : [0, 1]);
-  const vy = linearScale(range(known.map((d) => d.y)), [LAYOUT.headroom + height, LAYOUT.headroom], {count: height < 140 ? 2 : 4});
+  const vy = linearScale(range(known.map((d) => d.y)), [headroom + height, headroom], {count: height < 140 ? 2 : 4});
   const left = axisRoom(vy, say);
   const width = Math.max(120, Math.floor(measured - left - LAYOUT.right));
-  const plot = {x: left, y: LAYOUT.headroom, width, height};
+  const plot = {x: left, y: headroom, width, height};
   const base = plot.y + height;
   const steps = {count: Math.max(2, Math.min(9, Math.round(width / 52)))};
   const across_: [number, number] = [plot.x + LAYOUT.inset, plot.x + width - LAYOUT.inset];

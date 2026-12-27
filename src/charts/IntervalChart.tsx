@@ -7,7 +7,7 @@ import {MotionModeContext} from '../engine/motion-mode';
 import {useTravel} from '../engine/travel';
 import {gooFilter} from '../material/gooey/base';
 import type {Ramp} from '../material/types';
-import {linearScale} from '../scales';
+import {linearScale, logScale} from '../scales';
 import {useWidth} from '../use-width';
 import {f, inkAt, Inks, mix, pitchOf, stamp} from './looks';
 
@@ -54,6 +54,8 @@ export interface IntervalChartProps<T> extends ChartProps<T>, SelectionProps<T> 
   /** 'lower' puts the smallest first, for times, costs and error rates. */
   better?: 'higher' | 'lower';
   variant?: IntervalVariant;
+  /** 'log' for values that span several sizes, such as minutes to days. Every value must be above 0. */
+  yScale?: 'linear' | 'log';
   /** The most the value axis starts at. The default fits the data. */
   min?: number;
   /** The least it reaches. */
@@ -96,7 +98,7 @@ const Cloud = /* @__PURE__ */ memo(function Cloud({before, after, hue, material,
   );
 });
 
-function Interval<T>({data, x, y, low, high, better = 'higher', title, caption, unit = '', format, locale = 'en-GB', variant = 'cloud', min, max, material, palette = 'tide', selectedPalette, motion: _motion, appearance, loading = false, empty = 'No data', selected: selectedProp, defaultSelected, onSelectedChange, onActiveChange, figureRef, ...dom}: IntervalChartProps<T> & {figureRef: Ref<HTMLElement>}) {
+function Interval<T>({data, x, y, low, high, better = 'higher', title, caption, unit = '', format, locale = 'en-GB', variant = 'cloud', yScale = 'linear', min, max, material, palette = 'tide', selectedPalette, motion: _motion, appearance, loading = false, empty = 'No data', selected: selectedProp, defaultSelected, onSelectedChange, onActiveChange, figureRef, ...dom}: IntervalChartProps<T> & {figureRef: Ref<HTMLElement>}) {
   const id = useChartId();
   const [onLight, look] = useOnLight(appearance);
   const [ramp, signal] = useRamps(onLight, palette, selectedPalette);
@@ -119,7 +121,9 @@ function Interval<T>({data, x, y, low, high, better = 'higher', title, caption, 
   const plotX = Math.ceil(names + LAYOUT.nameGap);
   const plot = {x: plotX, y: top, width: Math.max(LAYOUT.minPlot, width - plotX - LAYOUT.valueGap - digits * LAYOUT.char), height: rows.length * lane};
   const ends: [number, number] = rows.length ? [Math.min(min ?? Infinity, ...rows.map((r) => r.low)), Math.max(max ?? -Infinity, ...rows.map((r) => r.high))] : [0, 1];
-  const vx = linearScale(ends, [LAYOUT.inset, plot.width - LAYOUT.inset], {count: plot.width < 260 ? 3 : 5});
+  const across: [number, number] = [LAYOUT.inset, plot.width - LAYOUT.inset];
+  const steps = {count: plot.width < 260 ? 3 : 5};
+  const vx = yScale === 'log' && ends[0] > 0 ? logScale(ends, across, {count: 9}) : linearScale(ends, across, steps);
   const floor = plot.y + plot.height;
 
   // Each name keeps its channels, so new scores move the row that has them. Shares of the plot, so a resize isn't a change of data.

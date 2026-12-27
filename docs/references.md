@@ -8,4 +8,5 @@
 | 2026-12-27 | [METR, time horizons](https://metr.org/time-horizons/) | found by us | How long a task an agent can finish, on a log scale with ranges | `IntervalChart`, `MultiLineChart` and `MatrixChart` samples. Data under CC BY 4.0 |
 | 2026-12-27 | [Artificial Analysis, coding agents](https://artificialanalysis.ai/agents/coding-agents) | found by us | Score against cost per task, with a Pareto line | `ScatterChart`'s `better`, and the cost and minutes samples |
 | 2026-12-27 | [Princeton HAL, reliability](https://hal.cs.princeton.edu/reliability/) | found by us | A leaderboard with a column for each measure | `MatrixChart`, and its reliability sample |
-| 2026-12-27 | This project's session logs, 4 November 2026 | the owner | "you can go through my logs to simulate a real agent run" | `TraceChart`'s samples |
+| 2026-12-27 | This project's session logs, 4 November 2026 | the owner | "you can go through my logs to simulate a real agent run" | The run in `DitherAgentRun`'s demo, in dither-icons |
+| 2026-12-27 | [Agent swimlane card, by Flo](https://x.com/flohoeller/status/2135661345726947384) | the owner | "check this for agent interaction" | `DitherAgentRun` in dither-icons: now holds still, planned steps in grey, handoff lines, marks that move while agents work |

@@ -424,7 +424,7 @@
   fill: currentColor;
 }
 
-/* ── Evals: intervals, matrix and trace ───────────────── */
+/* ── Evals: intervals and matrix ───────────────── */
 [data-chart='interval'] {
   max-width: 560px;
 }
@@ -476,66 +476,4 @@
 }
 .dc-front-name {
   fill: currentColor;
-}
-.dc-doing {
-  font-size: 10px;
-  font-weight: 500;
-}
-.dc-player {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 8px;
-  color: var(--page-ink, CanvasText);
-  font: 11px/1 var(--dc-font-num);
-  font-variant-numeric: tabular-nums;
-}
-.dc-player button {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 32px;
-  height: 32px;
-  margin-left: -9px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  cursor: pointer;
-}
-.dc-player span {
-  flex: none;
-  color: var(--dc-label);
-}
-/* A line that fills as the run plays, with a square to hold. */
-.dc-player input {
-  flex: 1;
-  min-width: 0;
-  height: 32px;
-  margin: 0;
-  appearance: none;
-  background: linear-gradient(currentColor 0 0) 0 50% / var(--dc-at) 2px no-repeat, linear-gradient(var(--dc-rule) 0 0) 0 50% / 100% 2px no-repeat;
-  color: inherit;
-  cursor: pointer;
-}
-.dc-player input::-webkit-slider-thumb {
-  appearance: none;
-  width: 10px;
-  height: 10px;
-  border: 0;
-  border-radius: 0;
-  background: currentColor;
-  box-shadow: 0 0 0 3px var(--page-ground, Canvas);
-}
-.dc-player input::-moz-range-thumb {
-  width: 10px;
-  height: 10px;
-  border: 0;
-  border-radius: 0;
-  background: currentColor;
-  box-shadow: 0 0 0 3px var(--page-ground, Canvas);
-}
-.dc-player :is(button, input):focus-visible {
-  outline: 1px dashed currentColor;
-  outline-offset: 2px;
 }

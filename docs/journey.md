@@ -140,6 +140,7 @@
 - **What we did to it:** calls of one kind in a row became one step, and we wrote the steps' names. The time spent writing a call belongs to that step. Long gaps before a call are shown as Thinking.
 - **Playback:** steps appear when they start and grow until they end, and each agent's current step is written over its bar. The whole run plays in 14 seconds, with a slider to stop anywhere. It plays once when first seen, and not at all for visitors who ask for less motion.
 - **What looking caught:** waiting was the loudest pattern on the chart, because it is the longest step. It is faint dots now, and the lead's twelve minutes read as what they were: mostly waiting, then a burst of reviews.
+- **Where it went:** the owner said it "goes more into component category rather than chart", and it does. It left this library the same day, before any release, and is `DitherAgentRun` on dithered.dev's Components page.
 - **Media hook:** the lanes playing from start to finish.
 
 ## Open gaps

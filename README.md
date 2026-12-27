@@ -1,6 +1,6 @@
 # Dither Charts
 
-Dithered SVG charts for React: forecast, bar, stacked bars, line, scatter, ranked bars, donut, radar, gauge and calendar, plus four for comparing models and reading agent runs. Each one comes in four materials: dither, pixel, gooey and solid.
+Dithered SVG charts for React: forecast, bar, stacked bars, line, scatter, ranked bars, donut, radar, gauge and calendar, plus three for comparing models and one for several lines. Each one comes in four materials: dither, pixel, gooey and solid.
 
 See them all at [dithered.dev/charts](https://dithered.dev/charts).
 
@@ -44,7 +44,6 @@ The charts use hooks and browser events. In Next.js, import them from a file tha
 | `MultiLineChart` | One line for each series, named at its end |
 | `IntervalChart` | A score for each name and its 95% range, so close scores aren't read as a ranking |
 | `MatrixChart` | Several measures of several things, such as models by benchmark, or tries that passed out of five |
-| `TraceChart` | What ran, when and for how long: an agent's steps, tool calls and the agents it started |
 | `CalendarChart` | One tile per day, with weeks as columns |
 | `ForecastChart` | Known days, then a cloud of dust that is dense where a value is likely |
 
@@ -151,28 +150,6 @@ The four newer charts take the whole material (`pixel`, `gooey`, `solid`). They 
 <GaugeChart value={353} max={500} target={400} unit="GB" title="Storage used" />
 ```
 
-## Models and agents
-
-Which scores are really apart, and what does a better one cost? `low` and `high` are the ends of a 95% range. With `better`, a scatter joins the points nothing beats on both axes.
-
-```tsx
-<IntervalChart data={scores} x="model" y="score" low="low" high="high" title="Tasks solved" />
-<ScatterChart data={models} x="cost" y="score" name="model" better={{x: 'lower', y: 'higher'}} xScale="log" title="Score by cost" />
-```
-
-A matrix compares models on several benchmarks. Press a column's name to rank by it. `variant="counted"` shows how many tries out of `of` passed.
-
-```tsx
-<MatrixChart data={benchmarks} x="model" y={['coding', 'maths']} title="By benchmark" />
-<MatrixChart data={tasks} x="task" y={['opus', 'gpt']} variant="counted" of={6} title="Six runs at each task" />
-```
-
-A trace takes one row of data for each step. `variant="waterfall"` gives each step a line of its own, and `idle` names the kind that is waiting. `playable` adds a play button and a slider, `autoPlay` plays the run once when it is first seen, and `playFor` sets how many seconds that takes.
-
-```tsx
-<TraceChart data={steps} x="step" start="start" end="end" kind="kind" lane="agent" idle="Waiting" failed="failed" playable autoPlay title="Four agents, one chart each" />
-```
-
 Pressing a series in a stacked chart's legend moves it down to the axis, where it can be compared from bar to bar. `series`, `defaultSeries` and `onSeriesChange` control it.
 
 | Material | Bars | Line and forecast | Ranked bars | Donut | Calendar |
@@ -205,6 +182,22 @@ Class names start with `dc-`. The root has `data-chart`, `data-variant`, `data-m
 Each plot is one tab stop. Arrow keys move between values, Home and End jump to the first and last, and Enter selects. In a forecast, Enter moves the forecast to that day, and the day and limit are sliders with their own arrow keys.
 
 Charts follow the visitor's reduced-motion setting. Pass `motion="reduced"` or `motion="full"` to override it.
+
+## Comparing models
+
+Which scores are really apart, and what does a better one cost? `low` and `high` are the ends of a 95% range. With `better`, a scatter joins the points nothing beats on both axes.
+
+```tsx
+<IntervalChart data={scores} x="model" y="score" low="low" high="high" title="Tasks solved" />
+<ScatterChart data={models} x="cost" y="score" name="model" better={{x: 'lower', y: 'higher'}} xScale="log" title="Score by cost" />
+```
+
+A matrix compares models on several benchmarks. Press a column's name to rank by it. `variant="counted"` shows how many tries out of `of` passed.
+
+```tsx
+<MatrixChart data={benchmarks} x="model" y={['coding', 'maths']} title="By benchmark" />
+<MatrixChart data={tasks} x="task" y={['opus', 'gpt']} variant="counted" of={6} title="Six runs at each task" />
+```
 
 ## Develop
 

@@ -76,3 +76,28 @@ Module-level property reads defeat tree-shaking (esbuild keeps `const P = PIXEL.
 ## Cross-module constants no longer leak (2026-11-05)
 
 `GOOEY`, `GLOW` and `GLIDE` read another module's tokens (`DURATION.fast`, `1 - 1 / BANDS`, `EASE.smooth`). Bundlers treat a top-level property read as possibly side-effectful, so all three stayed in every bundle, core included. Each is now built in a `/* @__PURE__ */` call, and a bundle of core no longer contains them. Measured gain: about 10 B gzip per bundle (core 2,148 → 2,140 B). The objects were small, so the saving is far below the 0.4 KB first estimated. The rule stands for new code: **a top-level constant that reads another module's tokens must be built in a pure call, or it ships everywhere.**
+
+## The limits are back (2026-12-27)
+
+The rewrite to one API (a054133, that morning) replaced the rows of this table and left the limit off every one, so the size check could not fail for most of a day. It wasn't noticed until the table was used as an example. The limits below follow the rule above: the size measured in the 16:00 build, rounded up to the next 0.25 KB.
+
+They stop further growth. They don't say that the growth so far is right. `BarChart` was 7,690 B in November and is 13,495 B now, and `LineChart` went from 8,097 B to 14,198 B. The new API, variants and colors came in between, and nobody has looked at which of them costs what.
+
+| Entry | gzip | Limit |
+| --- | --- | --- |
+| BarChart | 13,495 B | 13.5 KB |
+| LineChart | 14,198 B | 14.25 KB |
+| RankedChart | 13,881 B | 14 KB |
+| DonutChart | 11,608 B | 11.75 KB |
+| CalendarChart | 10,527 B | 10.75 KB |
+| ForecastChart | 17,901 B | 18 KB |
+| StackedChart | 9,385 B | 9.5 KB |
+| ScatterChart | 11,610 B | 11.75 KB |
+| RadarChart | 9,473 B | 9.5 KB |
+| GaugeChart | 8,044 B | 8.25 KB |
+| MultiLineChart | 10,983 B | 11 KB |
+| IntervalChart | 10,042 B | 10.25 KB |
+| MatrixChart | 9,919 B | 10 KB |
+| one material, one chart | 2,903 B | 3 KB |
+| palettes only | 1,115 B | 1.25 KB |
+| everything | 53,258 B | 53.5 KB |

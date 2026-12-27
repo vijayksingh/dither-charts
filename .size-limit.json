@@ -7,7 +7,8 @@
       "react",
       "react/jsx-runtime"
     ],
-    "gzip": true
+    "gzip": true,
+    "limit": "13.5 KB"
   },
   {
     "name": "LineChart",
@@ -17,7 +18,8 @@
       "react",
       "react/jsx-runtime"
     ],
-    "gzip": true
+    "gzip": true,
+    "limit": "14.25 KB"
   },
   {
     "name": "RankedChart",
@@ -27,7 +29,8 @@
       "react",
       "react/jsx-runtime"
     ],
-    "gzip": true
+    "gzip": true,
+    "limit": "14 KB"
   },
   {
     "name": "DonutChart",
@@ -37,7 +40,8 @@
       "react",
       "react/jsx-runtime"
     ],
-    "gzip": true
+    "gzip": true,
+    "limit": "11.75 KB"
   },
   {
     "name": "CalendarChart",
@@ -47,7 +51,8 @@
       "react",
       "react/jsx-runtime"
     ],
-    "gzip": true
+    "gzip": true,
+    "limit": "10.75 KB"
   },
   {
     "name": "ForecastChart",
@@ -57,7 +62,8 @@
       "react",
       "react/jsx-runtime"
     ],
-    "gzip": true
+    "gzip": true,
+    "limit": "18 KB"
   },
   {
     "name": "StackedChart",
@@ -67,7 +73,8 @@
       "react",
       "react/jsx-runtime"
     ],
-    "gzip": true
+    "gzip": true,
+    "limit": "9.5 KB"
   },
   {
     "name": "ScatterChart",
@@ -77,7 +84,8 @@
       "react",
       "react/jsx-runtime"
     ],
-    "gzip": true
+    "gzip": true,
+    "limit": "11.75 KB"
   },
   {
     "name": "RadarChart",
@@ -87,7 +95,8 @@
       "react",
       "react/jsx-runtime"
     ],
-    "gzip": true
+    "gzip": true,
+    "limit": "9.5 KB"
   },
   {
     "name": "GaugeChart",
@@ -97,7 +106,8 @@
       "react",
       "react/jsx-runtime"
     ],
-    "gzip": true
+    "gzip": true,
+    "limit": "8.25 KB"
   },
   {
     "name": "MultiLineChart",
@@ -107,7 +117,8 @@
       "react",
       "react/jsx-runtime"
     ],
-    "gzip": true
+    "gzip": true,
+    "limit": "11 KB"
   },
   {
     "name": "IntervalChart",
@@ -117,7 +128,8 @@
       "react",
       "react/jsx-runtime"
     ],
-    "gzip": true
+    "gzip": true,
+    "limit": "10.25 KB"
   },
   {
     "name": "MatrixChart",
@@ -127,7 +139,8 @@
       "react",
       "react/jsx-runtime"
     ],
-    "gzip": true
+    "gzip": true,
+    "limit": "10 KB"
   },
   {
     "name": "one material, one chart",
@@ -137,7 +150,8 @@
       "react",
       "react/jsx-runtime"
     ],
-    "gzip": true
+    "gzip": true,
+    "limit": "3 KB"
   },
   {
     "name": "palettes only",
@@ -147,7 +161,8 @@
       "react",
       "react/jsx-runtime"
     ],
-    "gzip": true
+    "gzip": true,
+    "limit": "1.25 KB"
   },
   {
     "name": "everything",
@@ -157,6 +172,7 @@
       "react",
       "react/jsx-runtime"
     ],
-    "gzip": true
+    "gzip": true,
+    "limit": "53.5 KB"
   }
 ]

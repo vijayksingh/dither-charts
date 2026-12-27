@@ -14,7 +14,7 @@ import {initWaves, lighter, lightOver, SIZE, sourceOf, stepWaves, type Waves} fr
 
 const P = SIZE;
 const SHADE = 0.12;
-const SEAM = 2;
+const SEAM = 1;
 
 export const donut: Painter<null, Waves> = {
   shapes: ['sector'],

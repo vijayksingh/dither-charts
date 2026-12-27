@@ -27,7 +27,7 @@ import {REST_STATE, SWATCH, type Mark, type MarkState, type PaintContext} from '
  * ───────────────────────────────────────────────────────── */
 
 const LAYOUT = {
-  cell: 24,        // px tile: three 8px pixels, so pixel sprites sit on the grid
+  cell: 24,        // px tile: six 4px pixels, so pixel sprites sit on the grid
   gutter: 8,
   axisWidth: 32,   // weekday labels
   headroom: 20,    // month labels

@@ -8,7 +8,7 @@ import {gooFilter} from '../material/gooey/base';
 import {angleAt, TAU} from '../material/sector';
 import type {Ramp} from '../material/types';
 import {linearScale} from '../scales';
-import {blockSize, f, HALFTONE, inkAt, Inks, mix} from './looks';
+import {blockSize, f, HALFTONE, inkAt, pixelSide, Inks, mix} from './looks';
 
 /* ─────────────────────────────────────────────────────────
  * RADAR
@@ -72,7 +72,7 @@ interface FillProps {
 const Dots = /* @__PURE__ */ memo(function Dots({points, hue, signal, material, active, selected, melt}: FillProps) {
   const square = material === 'pixel';
   const goo = material === 'gooey';
-  const p = square ? 8 : HALFTONE.pitch;
+  const p = square ? HALFTONE.pixel : HALFTONE.pitch;
   const inks = new Inks();
   const melted = new Inks();
   const n = Math.ceil(RADAR.radius / p);
@@ -90,7 +90,7 @@ const Dots = /* @__PURE__ */ memo(function Dots({points, hue, signal, material, 
       const r = p * (HALFTONE.from + (HALFTONE.to - HALFTONE.from) * g ** HALFTONE.curve + (near === active ? HALFTONE.swell : 0) + (goo ? 0.04 : 0));
       const ink = inkAt(near === selected ? signal : hue, g);
       if (square) {
-        const side = Math.min(p - 1, Math.max(2, Math.round(r * 1.9)));
+        const side = pixelSide(r, column, row);
         inks.add(ink, `M${x - side / 2} ${y - side / 2}h${side}v${side}h${-side}z`);
         continue;
       }

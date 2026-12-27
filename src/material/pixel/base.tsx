@@ -5,7 +5,7 @@ import type {Mark, MarkState, MaterialBase, PaintContext} from '../types';
 /* ─────────────────────────────────────────────────────────
  * PIXEL MATERIAL: pixel art (demo/prototypes/pixel.html, owner's pick)
  *
- * Every mark is drawn in visible 8px pixels, shaded the way a pixel artist
+ * Every mark is drawn in visible 4px pixels, shaded the way a pixel artist
  * shades a sprite, with one light from the top-left (M-4).
  *
  * LIGHT: the pointer is a light. Pixels near it glow, and each new pixel it
@@ -16,7 +16,7 @@ import type {Mark, MarkState, MaterialBase, PaintContext} from '../types';
  * ───────────────────────────────────────────────────────── */
 
 /** px per pixel. Painters read this, not PIXEL.size: a property read at module level would not tree-shake. */
-export const SIZE = 8;
+export const SIZE = 4;
 const LIGHT = {
   radius: 26,         // px the pointer's own glow reaches
   near: 0.5,          // brightness at the pointer
@@ -34,7 +34,7 @@ export const PIXEL = {
   fall: 260,          // ms for a row to fall the plot's full height
   dropGap: 40,        // ms between falling rows, before the stagger cap
   light: LIGHT,
-  sprite: 3,          // pixels across a cell
+  sprite: 6,          // pixels across a cell
   albedo: [0.45, 0.7, 0.8, 0.9, 1], // how much light a cell reflects, by step (empty first)
   socket: 'color-mix(in oklab, currentColor 9%, transparent)',
   litPixel: 30,       // % highlight in a cell's lit pixel

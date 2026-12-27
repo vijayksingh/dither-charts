@@ -5,7 +5,7 @@ import {initWaves, lighter, lightOver, mix, PIXEL, SIZE, sourceOf, stepWaves, ty
 /* ─────────────────────────────────────────────────────────
  * PIXEL · LINES (demo/prototypes/line.html)
  *
- * The line is a stair-stepped pixel path, one column per 8px between days,
+ * The line is a stair-stepped pixel path, one column per 4px between days,
  * interpolated; vertical runs split between neighbouring columns; falling
  * runs take one step of shade (they face away from the light). The area
  * fills whole pixels below the line, shaded relative to the form, never in

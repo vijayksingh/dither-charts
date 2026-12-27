@@ -18,7 +18,7 @@ import type {Mark, MarkState, Ramp} from '../material/types';
  * shrink toward the axis, units are layers, and the area is the window.
  *
  * A material changes the grain, never the idea: pixel prints squares and
- * draws the picture in 8px cells, gooey lets the dots melt together and
+ * draws the picture in 4px cells, gooey lets the dots melt together and
  * paints a smooth picture, solid cuts the picture from flat paper.
  * Color rises with the value through a palette's three inks (inks.ts), which
  * end deep on a light page and bright on a dark one.
@@ -61,6 +61,7 @@ export class Inks {
 
 export const HALFTONE = {
   pitch: 6,
+  pixel: 4,     // the pitch of pixel's squares: fine enough that a 24px bar is six of them across
   from: 0.13,   // the smallest dot's radius, as a share of the pitch
   to: 0.52,     // the largest: just touching
   curve: 1.1,
@@ -68,6 +69,9 @@ export const HALFTONE = {
   melt: 0.45,   // gooey: dots melt together past this share of the length; smaller ones stay dots
   swell: 0.05,  // added under the pointer
 };
+
+/** A pixel dot's side, for the radius a round one would have: 1, 2 or 3px, so a line of page always shows between two. Column and row order the change from one size to the next, so it has no hard edge. */
+export const pixelSide = (r: number, column: number, row: number) => Math.min(HALFTONE.pixel - 1, Math.max(1, Math.floor(r * 1.45 + (BAYER[(row & 7) * 8 + (column & 7)] + 0.5) / 64)));
 
 /** The ink at `g`, 0 at the axis and 1 at the value, in ten steps so dots gather into few paths. */
 export const inkAt = (r: Ramp, g: number) => {
@@ -81,7 +85,7 @@ export const MeltDefs = ({id, long, across = 48}: {id: string; long: number; acr
 const Dots = /* @__PURE__ */ memo(function Dots({width: w, height, hue, lift, material, melt}: {width: number; height: number; hue: Ramp; lift: number; material: string; melt: string}) {
   const square = material === 'pixel';
   const goo = material === 'gooey';
-  const p = square ? 8 : HALFTONE.pitch;
+  const p = square ? HALFTONE.pixel : HALFTONE.pitch;
   const lines = Math.max(1, Math.floor(height / p + 0.01));
   const inks = new Inks();
   const melted = new Inks();
@@ -96,7 +100,7 @@ const Dots = /* @__PURE__ */ memo(function Dots({width: w, height, hue, lift, ma
       const cx = f(x);
       const cy = f(top + (line + 0.5) * p);
       if (square) {
-        const side = Math.min(p - 1, Math.max(2, Math.round(r * 1.9)));
+        const side = pixelSide(r, Math.round((w - x) / p), line);
         inks.add(inkAt(hue, g), `M${f(cx - side / 2)} ${f(cy - side / 2)}h${side}v${side}h${-side}z`);
       } else {
         const dot = `M${f(cx - r)} ${cy}a${f(r)} ${f(r)} 0 1 0 ${f(2 * r)} 0a${f(r)} ${f(r)} 0 1 0 ${f(-2 * r)} 0`;
@@ -220,7 +224,7 @@ export function usePicture(on: boolean, onLight: boolean, picture: Picture, ramp
   const [src, setSrc] = useState('');
   useBeforePaint(() => {
     if (!on) return;
-    const cell = material === 'pixel' ? 8 : material === 'dither' ? 2 : 1;
+    const cell = material === 'pixel' ? HALFTONE.pixel : material === 'dither' ? 2 : 1;
     const w = Math.ceil(width / cell);
     const h = Math.ceil(height / cell);
     const canvas = document.createElement('canvas');
@@ -250,7 +254,7 @@ export function usePicture(on: boolean, onLight: boolean, picture: Picture, ramp
 type Frame = LookProps['plot'];
 /** Where the picture sits. Whole cells: the last column and row run past the plot instead of shrinking every cell. */
 function placeOf(plot: Frame, material: string) {
-  const cell = material === 'pixel' ? 8 : material === 'dither' ? 2 : 1;
+  const cell = material === 'pixel' ? HALFTONE.pixel : material === 'dither' ? 2 : 1;
   return {x: plot.x, y: plot.y, width: Math.ceil(plot.width / cell) * cell, height: Math.ceil(plot.height / cell) * cell, preserveAspectRatio: 'none', style: {imageRendering: 'pixelated' as const}};
 }
 
@@ -343,7 +347,7 @@ export interface AreaProps extends LookProps {
 const Hanging = /* @__PURE__ */ memo(function Hanging({points, base, step, hue, signal, material, active, selected, melt}: Pick<AreaProps, 'points' | 'base' | 'step' | 'signal' | 'material' | 'active' | 'selected'> & {hue: Ramp; melt: string}) {
   const square = material === 'pixel';
   const goo = material === 'gooey';
-  const p = square ? 8 : HALFTONE.pitch;
+  const p = square ? HALFTONE.pixel : HALFTONE.pitch;
   const inks = new Inks();
   const melted = new Inks();
   const x0 = points[0]?.[0] ?? 0;
@@ -364,7 +368,7 @@ const Hanging = /* @__PURE__ */ memo(function Hanging({points, base, step, hue, 
       const cx = f(x);
       const cy = f(y);
       if (square) {
-        const side = Math.min(p - 1, Math.max(2, Math.round(r * 1.9)));
+        const side = pixelSide(r, column, Math.round((base - y) / p));
         inks.add(inkAt(ink, g), `M${cx - side / 2} ${cy - side / 2}h${side}v${side}h${-side}z`);
         continue;
       }

@@ -10,7 +10,7 @@ import {rampFor, type Palette} from '../material/ramp';
 import type {Ramp} from '../material/types';
 import {linearScale} from '../scales';
 import {useWidth} from '../use-width';
-import {f, inkAt, Inks, mix} from './looks';
+import {f, HALFTONE, inkAt, Inks, mix, pixelSide} from './looks';
 import {Legend, seriesPalettes} from './series';
 
 /* ─────────────────────────────────────────────────────────
@@ -69,7 +69,7 @@ interface Spot {
 /** Density on a grid, drawn as dots. It follows the data's places, not points on their way there. */
 const Cloud = /* @__PURE__ */ memo(function Cloud({spots, groups, ramps, material, width, height, melt}: {spots: readonly Spot[]; groups: number; ramps: readonly Ramp[]; material: string; width: number; height: number; melt: string}) {
   const square = material === 'pixel' || material === 'solid';
-  const p = material === 'pixel' ? 8 : CLOUD.pitch;
+  const p = material === 'pixel' ? HALFTONE.pixel : CLOUD.pitch;
   const columns = Math.floor(width / p);
   const rows = Math.floor(height / p);
   const field = Array.from({length: groups}, () => new Float32Array(columns * rows));
@@ -111,7 +111,7 @@ const Cloud = /* @__PURE__ */ memo(function Cloud({spots, groups, ramps, materia
     const r = f(p * CLOUD.most * d ** CLOUD.curve + 0.3);
     const ink = mix(inkAt(ramp, d), 'transparent', CLOUD.quiet);
     if (square) {
-      const side = Math.min(p - 1, Math.max(2, Math.round(r * 1.9)));
+      const side = material === 'pixel' ? pixelSide(r, i % columns, row) : Math.min(p - 1, Math.max(2, Math.round(r * 1.9)));
       inks.add(ink, `M${cx - side / 2} ${cy - side / 2}h${side}v${side}h${-side}z`);
       continue;
     }

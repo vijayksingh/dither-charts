@@ -41,7 +41,7 @@ export const textureFill = (id: string, index: number) => `url(#${id}-texture-${
 
 /** One texture in one ramp. `tones` replaces the pattern's own two stops, for marks that also have a palette each. */
 export function texturePattern(id: string, ramp: Ramp, cell: number, index: number, tones?: readonly [number, number]) {
-  const set = cell > 4 ? COARSE : FINE;
+  const set = cell > 2 ? COARSE : FINE;
   const {w, h, lo, hi, on} = set[index % set.length];
   let d = '';
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (on(x, y)) d += `M${x} ${y}h1v1h-1z`;

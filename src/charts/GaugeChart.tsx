@@ -4,7 +4,7 @@ import {useOnLight} from '../appearance';
 import {MotionModeContext} from '../engine/motion-mode';
 import {DATA_TRAVEL, useTravel} from '../engine/travel';
 import {gooFilter} from '../material/gooey/base';
-import {f, HALFTONE, inkAt, Inks, mix} from './looks';
+import {f, HALFTONE, inkAt, pixelSide, Inks, mix} from './looks';
 
 /* ─────────────────────────────────────────────────────────
  * GAUGE
@@ -67,7 +67,7 @@ function Gauge({value, min = 0, max = 100, target, targetName = 'Target', title,
   const inks = new Inks();
   const melted = new Inks();
   if (variant === 'halftone' && kind !== 'solid') {
-    const p = square ? 8 : HALFTONE.pitch;
+    const p = square ? HALFTONE.pixel : HALFTONE.pitch;
     const rings = Math.floor((GAUGE.outer - GAUGE.inner) / p);
     const middle = (GAUGE.inner + GAUGE.outer) / 2;
     const columns = Math.round((GAUGE.sweep * middle) / p);
@@ -83,7 +83,7 @@ function Gauge({value, min = 0, max = 100, target, targetName = 'Target', title,
         const r = lit ? p * (HALFTONE.from + (HALFTONE.to - HALFTONE.from) * g ** HALFTONE.curve + lift + (kind === 'gooey' ? 0.04 : 0)) : 0.8;
         const ink = lit ? inkAt(ramp, g) : REST;
         if (square) {
-          const side = lit ? Math.min(p - 1, Math.max(2, Math.round(r * 1.9))) : 2;
+          const side = lit ? pixelSide(r, c, ring) : 1;
           inks.add(ink, `M${Math.round(x - side / 2)} ${Math.round(y - side / 2)}h${side}v${side}h${-side}z`);
           continue;
         }
@@ -109,7 +109,7 @@ function Gauge({value, min = 0, max = 100, target, targetName = 'Target', title,
       const g = on ? (i + 1) / lit : 0;
       const [x0, y0] = at(s, GAUGE.outer - (on ? 12 + (thick - 12) * g : 8));
       const [x1, y1] = at(s, GAUGE.outer);
-      return <path key={i} d={`M${x0} ${y0}L${x1} ${y1}`} stroke={on ? inkAt(ramp, g) : REST} strokeWidth={kind === 'pixel' ? 5 : 3} strokeLinecap={kind === 'gooey' ? 'round' : 'butt'} />;
+      return <path key={i} d={`M${x0} ${y0}L${x1} ${y1}`} stroke={on ? inkAt(ramp, g) : REST} strokeWidth={kind === 'pixel' ? 4 : 3} strokeLinecap={kind === 'gooey' ? 'round' : 'butt'} />;
     });
   } else if (kind === 'solid') {
     body = (

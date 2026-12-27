@@ -168,7 +168,7 @@ function Stacked<T>({data, x, y, names: called, title, caption, unit = '', forma
                         <stop offset="0.7" stopColor={ramp.body} />
                       </linearGradient>
                     ))
-                  : name !== 'solid' && ramps.map((ramp, s) => <g key={s}>{texturePattern(id, ramp, name === 'pixel' ? 6 : 2, s, TONES)}</g>)}
+                  : name !== 'solid' && ramps.map((ramp, s) => <g key={s}>{texturePattern(id, ramp, name === 'pixel' ? 4 : 2, s, TONES)}</g>)}
               </defs>
               <YGrid scale={vy} x={left - 4} width={plot.width + 4} grid={grid} axes={axes} say={axis} />
               {data.map((_, i) => {

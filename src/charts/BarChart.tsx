@@ -64,7 +64,7 @@ function Bars<T>({data, x, y, title, caption, unit = '', format, locale = 'en-GB
   const vy = linearScale([0, Math.max(max, ...values.map((v) => v ?? 0))], [LAYOUT.headroom + height, LAYOUT.headroom], {count: height < 140 ? 2 : 3});
   const left = axisRoom(vy, say);
   const step = Math.max(LAYOUT.step.least, Math.floor((measured - left - LAYOUT.right) / count));
-  const cell = material.name === 'pixel' ? 8 : 6;
+  const cell = material.name === 'pixel' ? 4 : 6;
   const barWidth = Math.min(LAYOUT.bar.most, Math.max(LAYOUT.bar.least, Math.floor((step * LAYOUT.fill) / cell) * cell));
   const plot = {x: left, y: LAYOUT.headroom, width: count * step, height};
   const base = plot.y + plot.height;

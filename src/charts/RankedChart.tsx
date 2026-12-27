@@ -99,13 +99,14 @@ function Ranked<T>({data, x, y, title, caption, unit = '', material = ditherRank
   const plot = {x: plotX, y: top, width: Math.max(LAYOUT.minPlot, width - plotX - LAYOUT.valueGap - digits * LAYOUT.char), height: rows.length * lane};
   const vx = linearScale([0, Math.max(0, ...rows.map((r) => r.value))], [0, plot.width], {count: plot.width < 260 ? 2 : 3});
 
-  // Each name keeps one travel channel for its length and one for its lane.
+  // Each name keeps one travel channel for its length and one for its lane. Lengths travel as shares of the
+  // scale, so a change of width resizes the bars at once and only a change of data moves them.
   const channels = useRef(new Map<string, number>()).current;
   for (const r of rows) if (!channels.has(r.name)) channels.set(r.name, channels.size);
   const lengths = new Array<number>(channels.size).fill(0);
   const lanes = new Array<number>(channels.size).fill(Math.max(0, rows.length - 1) * lane);
   rows.forEach((r, i) => {
-    lengths[channels.get(r.name)!] = vx(r.value);
+    lengths[channels.get(r.name)!] = r.value / vx.domain[1];
     lanes[channels.get(r.name)!] = i * lane;
   });
   const length = useTravel(lengths, {config: material.motion.travel});
@@ -113,7 +114,7 @@ function Ranked<T>({data, x, y, title, caption, unit = '', material = ditherRank
 
   const all = rows.map((r, i) => {
     const c = channels.get(r.name)!;
-    const mark: Mark = {id: `${id}-${c}`, kind: 'bar', index: i, series: String(y), x: plot.x, y: plot.y + (place[c] ?? i * lane) + (lane - bar) / 2, width: Math.max(0, length[c] ?? lengths[c]), height: bar, base: plot.x, value: r.value, edge: lengths[c]};
+    const mark: Mark = {id: `${id}-${c}`, kind: 'bar', index: i, series: String(y), x: plot.x, y: plot.y + (place[c] ?? i * lane) + (lane - bar) / 2, width: Math.max(0, length[c] ?? lengths[c]) * plot.width, height: bar, base: plot.x, value: r.value, edge: lengths[c] * plot.width};
     const state: MarkState = {...REST_STATE, active: active === i, focused: focused && active === i, selected: selected === i, dimmed: active !== null && active !== i};
     return {...r, rank: i, mark, state, rising: i * lane < mark.y - plot.y - (lane - bar) / 2 - 0.5};
   });

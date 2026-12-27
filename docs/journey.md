@@ -42,6 +42,7 @@
 - **The itch:** "lets add few more stuff". The owner picked the donut and ranked bars, whose prototypes were waiting.
 - **What we chose:** each chart got its own painter in all four materials, so the kit's promise that every material draws every chart still holds. Donut segments use one palette, a tone each, because a color per segment would look like a second set of data.
 - **What looking caught:** the prototype's pixel ring left out whole pixels between segments, and the gaps read as breaks. Segments now part along the pixels' own edges.
+- **What measuring caught:** on a phone the ranked bars started at desktop length and ran out of the card before they shrank. Lengths now travel as a share of the scale, so a new width applies at once.
 - **The proof:** both charts were looked at in four materials, with a row and a segment selected, before and after a change of data. No tests were run, and the code hasn't been type-checked yet.
 - **Media hook:** pin Trees, then step from October to November and watch it climb from fourth to second.
 

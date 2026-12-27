@@ -67,8 +67,17 @@
 - **The proof:** every look and material on one sheet, the three looks in dark and light with a row selected, and the move as nine captured frames. Its speed hasn't been judged live, and no tests were run.
 - **Media hook:** the sheet of nine.
 
+### Bars and lines got the same looks (2026-12-27)
+
+- **The itch:** "yes make both bar and line have the same varients".
+- **What we chose:** each idea kept its meaning in a new shape. A bar is a ranked row stood on its end. Under a line, dots hang from the line and shrink toward the axis, each unit is a layer, and the area opens onto the picture.
+- **What looking caught:** the picture made for ranked rows put a small, stretched sun off to one side of standing bars, so upright charts have a picture of their own.
+- **The proof:** both charts were looked at in three looks and four materials with a day selected, and in light theme for one material. No tests were run.
+- **Media hook:** the halftone line, with its dots following the curve.
+
 ## Open gaps
 
+- The tests for bar and line charts were written for the shaded look, which is no longer the default. Some of them will fail until they are updated.
 - Bar and line charts print every label, so long ones overlap unless `tickLabel` shortens them. The chart should drop the labels that don't fit.
 - `ForecastChart`, `RankedChart` and `DonutChart` have no tests.
 - The forecast expects one value per day with no gaps, and a limit that is approached from below.

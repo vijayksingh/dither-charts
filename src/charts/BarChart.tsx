@@ -5,6 +5,8 @@ import {usePaint} from '../material/paint';
 import {Frame, YGrid} from '../chrome/Frame';
 import {useTravel} from '../engine/travel';
 import {MotionModeContext, useMotionMode, type MotionMode} from '../engine/motion-mode';
+import {MOTION} from '../engine/motion';
+import {lowSunrise, MeltDefs, PlotGhost, Upright, uprightBlock, usePicture, type ChartVariant, type Picture} from './looks';
 import {bandScale, linearScale} from '../scales';
 import {ditherBars} from '../material/dither';
 import {solidBars} from '../material/solid';
@@ -23,6 +25,8 @@ const LAYOUT = {
   headroom: 14, // above the plot, for caps and their extrusion
 };
 
+const HOVER = /* @__PURE__ */ (() => ({grow: MOTION.hoverIn, shrink: MOTION.hoverIn, stagger: false}))();
+
 export interface BarChartProps<T> {
   data: readonly T[];
   /** Category key: the day, month, or name of each bar. */
@@ -35,6 +39,10 @@ export interface BarChartProps<T> {
   unit?: string;
   /** Short axis label for a datum; defaults to the category. */
   tickLabel?: (datum: T, index: number) => string;
+  /** How values are drawn. `counted` suits whole numbers; `shaded` is the plain material. */
+  variant?: ChartVariant;
+  /** The picture behind a `window`: brightness 0..1 at (u, v), both 0..1 from the top left. Define it outside the component. */
+  picture?: Picture;
   material?: Material<any>;
   palette?: PaletteName;
   pitch?: number;
@@ -53,7 +61,7 @@ export function BarChart<T>(props: BarChartProps<T>) {
   );
 }
 
-function Bars<T>({data, x, y, title, caption, unit = '', tickLabel, material = ditherBars, palette = 'tide', pitch = 2, selected: selectedProp, defaultSelected = null, onSelectedChange}: BarChartProps<T>) {
+function Bars<T>({data, x, y, title, caption, unit = '', tickLabel, variant = 'halftone', picture = lowSunrise, material = ditherBars, palette = 'tide', pitch = 2, selected: selectedProp, defaultSelected = null, onSelectedChange}: BarChartProps<T>) {
   const id = 'dc' + useId().replace(/[^a-zA-Z0-9]/g, '');
   const reduced = useMotionMode() === 'reduced';
   const ramp = useMemo(() => rampOf(palette), [palette]);
@@ -94,7 +102,15 @@ function Bars<T>({data, x, y, title, caption, unit = '', tickLabel, material = d
 
   const marks = data.map((_, i) => markAt(i, Math.max(0, heights[i] ?? targets[i])));
   const states = marks.map((_, i): MarkState => ({...REST_STATE, active: active === i, focused: focused && active === i, selected: selected === i}));
-  const painted = usePaint(material, marks, states, ctx, solidBars);
+  const shaded = variant === 'shaded';
+  const painted = usePaint(material, shaded ? marks : [], shaded ? states : [], ctx, solidBars);
+  const lifts = useTravel(marks.map((_, i) => (active === i ? 1 : 0)), {config: HOVER});
+  const windowed = variant === 'window';
+  const own = usePicture(windowed, picture, ramp, material.name, plot.width, plot.height);
+  const other = usePicture(windowed && selected !== null, picture, signal, material.name, plot.width, plot.height);
+  const look = {id, plot, ramp, signal, material: material.name};
+  const domain = vy.domain[1];
+  const block = variant === 'counted' ? uprightBlock(domain, plot.height) : 1;
 
   const width = plot.x + plot.width + 12;
   const total = values.reduce((a, v) => a + v, 0);
@@ -124,9 +140,17 @@ function Bars<T>({data, x, y, title, caption, unit = '', tickLabel, material = d
           }}
           onPointerLeave={() => setPointer(null)}
         >
-          {ownDefs}
+          {shaded && ownDefs}
+          {variant === 'halftone' && material.name === 'gooey' && <MeltDefs id={id} long={plot.height} />}
+          {windowed && <PlotGhost {...look} src={own} columns={marks} />}
           <YGrid scale={vy} x={axisWidth} width={width - axisWidth} />
           {painted}
+          {!shaded &&
+            marks.map((mark, i) => (
+              <g key={mark.id} className="look-mark" data-dimmed={(active !== null && active !== i) || undefined}>
+                <Upright {...look} variant={variant} row={{mark, state: states[i], lift: Math.max(0, lifts[i] ?? 0)}} domain={domain} src={selected === i ? other : own} />
+              </g>
+            ))}
           {marks.map((mark, i) => (
             <g key={mark.id} data-dc-mark data-active={states[i].active || undefined} data-selected={states[i].selected || undefined}>
               <rect
@@ -144,6 +168,7 @@ function Bars<T>({data, x, y, title, caption, unit = '', tickLabel, material = d
             </g>
           ))}
         </svg>
+        {block > 1 && <p className="look-note">{`1 block = ${block} ${unit}`.trim()}</p>}
     </Frame>
   );
 }

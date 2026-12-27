@@ -245,18 +245,18 @@
   opacity: 0.7;
 }
 
-.ranked-row {
+.look-mark {
   transition: opacity 160ms ease-out;
 }
-.ranked-row[data-dimmed] {
+.look-mark[data-dimmed] {
   opacity: 0.45;
 }
 @media (prefers-reduced-motion: reduce) {
-  .ranked-row {
+  .look-mark {
     transition: none;
   }
 }
-.ranked-note {
+.look-note {
   margin: 6px 0 0;
   color: var(--dc-label);
   font: 11px var(--dc-font-num);

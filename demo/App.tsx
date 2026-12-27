@@ -12,7 +12,8 @@ import {ramp, SIGNAL} from '../src/material/ramp';
 import type {PaletteName} from '../src/palettes';
 
 import {ForecastChart} from '../src/charts/ForecastChart';
-import {RankedChart, type RankedVariant} from '../src/charts/RankedChart';
+import {RankedChart} from '../src/charts/RankedChart';
+import type {ChartVariant} from '../src/charts/looks';
 import {DonutChart, type DonutVariant} from '../src/charts/DonutChart';
 import {CALENDAR, CALENDAR_MAX, PERIODS, RANKINGS, STORAGE, WEEKS} from './samples';
 import {KitSpecimen} from './KitSpecimen';
@@ -54,6 +55,19 @@ function Card({name, text, wide, children, actions}: {name: string; text: string
   );
 }
 
+/** A row of buttons that picks one value. */
+function Choice<V extends string>({label, values, value, onChange}: {label: string; values: readonly V[]; value: V; onChange: (v: V) => void}) {
+  return (
+    <div className="segmented" role="group" aria-label={label}>
+      {values.map((v) => (
+        <button key={v} aria-pressed={value === v} onClick={() => onChange(v)}>
+          {v}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** Steps between a sample's two sets of data. */
 function Steps({at, onStep}: {at: number; onStep: (at: number) => void}) {
   return (
@@ -64,11 +78,12 @@ function Steps({at, onStep}: {at: number; onStep: (at: number) => void}) {
   );
 }
 
-const LOOKS: RankedVariant[] = ['halftone', 'counted', 'window', 'shaded'];
+const LOOKS: ChartVariant[] = ['halftone', 'counted', 'window', 'shaded'];
 const VARIANTS: DonutVariant[] = ['flat', 'raised', 'stepped', 'textured'];
 
 function ChartPage() {
-  const [look, setLook] = useState<RankedVariant>('halftone');
+  const [looks, setLooks] = useState<Record<'bar' | 'line' | 'ranked', ChartVariant>>({bar: 'halftone', line: 'halftone', ranked: 'halftone'});
+  const lookOf = (chart: keyof typeof looks) => <Choice label={`${chart} variant`} values={LOOKS} value={looks[chart]} onChange={(v) => setLooks({...looks, [chart]: v})} />;
   const [variant, setVariant] = useState<DonutVariant>('raised');
   const [ranking, setRanking] = useState(0);
   const [share, setShare] = useState(0);
@@ -128,29 +143,19 @@ function ChartPage() {
           text="One bar for each value."
           actions={<Steps at={period} onStep={setPeriod} />}
         >
-          <BarChart data={days} x="label" y="value" tickLabel={(d) => d.short} unit="lessons" title="Lessons completed" caption={caption} material={chosen} palette={palette} />
+          {lookOf('bar')}
+          <BarChart variant={looks.bar} data={days} x="label" y="value" tickLabel={(d) => d.short} unit="lessons" title="Lessons completed" caption={caption} material={chosen} palette={palette} />
         </Card>
         <Card name="Line" text="One series, with the area under it filled.">
-          <LineChart data={days} x="label" y="value" tickLabel={(d) => d.short} unit="lessons" title="Lessons completed" caption={caption} material={chosen} palette={palette} />
+          {lookOf('line')}
+          <LineChart variant={looks.line} data={days} x="label" y="value" tickLabel={(d) => d.short} unit="lessons" title="Lessons completed" caption={caption} material={chosen} palette={palette} />
         </Card>
         <Card name="Ranked bars" text="Rows move to their new places when the order changes." actions={<Steps at={ranking} onStep={setRanking} />}>
-          <div className="segmented" role="group" aria-label="Ranked bars variant">
-            {LOOKS.map((v) => (
-              <button key={v} aria-pressed={look === v} onClick={() => setLook(v)}>
-                {v}
-              </button>
-            ))}
-          </div>
-          <RankedChart variant={look} data={RANKINGS[ranking].topics} x="topic" y="lessons" unit="lessons" title="Lessons by topic" caption={RANKINGS[ranking].caption} material={chosen} palette={palette} />
+          {lookOf('ranked')}
+          <RankedChart variant={looks.ranked} data={RANKINGS[ranking].topics} x="topic" y="lessons" unit="lessons" title="Lessons by topic" caption={RANKINGS[ranking].caption} material={chosen} palette={palette} />
         </Card>
         <Card name="Donut" text="Each segment’s share of the total." actions={<Steps at={share} onStep={setShare} />}>
-          <div className="segmented" role="group" aria-label="Donut variant">
-            {VARIANTS.map((v) => (
-              <button key={v} aria-pressed={variant === v} onClick={() => setVariant(v)}>
-                {v}
-              </button>
-            ))}
-          </div>
+          <Choice label="Donut variant" values={VARIANTS} value={variant} onChange={setVariant} />
           <DonutChart data={WEEKS[share].subjects} x="subject" y="hours" unit="hours" title="Study time" variant={variant} caption={WEEKS[share].caption} material={chosen} palette={palette} />
         </Card>
         <Card wide name="Calendar" text="One tile for each day, with weeks as columns.">

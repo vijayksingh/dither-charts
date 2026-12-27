@@ -6,6 +6,7 @@ import {createTravel, useTravel, type TravelConfig} from '../engine/travel';
 import {EASE} from '../engine/motion';
 import {MotionModeContext, useMotionMode, type MotionMode} from '../engine/motion-mode';
 import {linearScale} from '../scales';
+import {Area, lowSunrise, PlotGhost, uprightBlock, usePicture, type ChartVariant, type Picture} from './looks';
 import {ditherLine} from '../material/dither';
 import {solidLine} from '../material/solid';
 import {useMissingDefs, defsPrefix} from '../material/defs';
@@ -47,6 +48,10 @@ export interface LineChartProps<T> {
   caption?: string;
   unit?: string;
   tickLabel?: (datum: T, index: number) => string;
+  /** How values are drawn. `counted` suits whole numbers; `shaded` is the plain material. */
+  variant?: ChartVariant;
+  /** The picture behind a `window`: brightness 0..1 at (u, v), both 0..1 from the top left. Define it outside the component. */
+  picture?: Picture;
   material?: Material<any, any>;
   palette?: PaletteName;
   pitch?: number;
@@ -84,7 +89,7 @@ function useGlide(to: readonly [number, number] | null, reduced: boolean) {
   return to && at.length === 2 && shown.current ? ([at[0], at[1]] as const) : to;
 }
 
-function Line<T>({data, x, y, title, caption, unit = '', tickLabel, material = ditherLine, palette = 'tide', pitch = 2, selected: selectedProp, defaultSelected = null, onSelectedChange}: LineChartProps<T>) {
+function Line<T>({data, x, y, title, caption, unit = '', tickLabel, variant = 'halftone', picture = lowSunrise, material = ditherLine, palette = 'tide', pitch = 2, selected: selectedProp, defaultSelected = null, onSelectedChange}: LineChartProps<T>) {
   const id = 'dc' + useId().replace(/[^a-zA-Z0-9]/g, '');
   const reduced = useMotionMode() === 'reduced';
   const ramp = useMemo(() => rampOf(palette), [palette]);
@@ -127,7 +132,14 @@ function Line<T>({data, x, y, title, caption, unit = '', tickLabel, material = d
     pointer,
     cursor: {active, selected, focused},
   };
-  const painted = usePaint(material, marks, states, ctx, solidLine);
+  const shaded = variant === 'shaded';
+  const painted = usePaint(material, shaded ? marks : [], shaded ? states : [], ctx, solidLine);
+  const windowed = variant === 'window';
+  const own = usePicture(windowed, picture, ramp, material.name, plot.width, plot.height);
+  const other = usePicture(windowed && selected !== null, picture, signal, material.name, plot.width, plot.height);
+  const look = {id, plot, ramp, signal, material: material.name};
+  const domain = vy.domain[1];
+  const block = variant === 'counted' ? uprightBlock(domain, plot.height) : 1;
 
   const width = plot.x + plot.width + 16;
   const total = values.reduce((a, v) => a + v, 0);
@@ -168,9 +180,11 @@ function Line<T>({data, x, y, title, caption, unit = '', tickLabel, material = d
         }}
         onPointerLeave={() => setPointer(null)}
       >
-        {ownDefs}
+        {shaded && ownDefs}
+        {windowed && <PlotGhost {...look} src={own} />}
         <YGrid scale={vy} x={axisWidth} width={width - axisWidth} />
         <g shapeRendering="auto">{painted}</g>
+        {!shaded && <Area {...look} variant={variant} points={pts} area={area} line={line} base={base} step={step} active={active} selected={selected} domain={domain} src={own} other={other} />}
         {pts.map(([cx], i) => (
           <g key={i} data-dc-mark data-active={active === i || undefined} data-selected={selected === i || undefined} data-focused={(focused && active === i) || undefined}>
             <rect x={cx - step / 2} y={0} width={step} height={base + labelHeight} fill="transparent" onPointerEnter={() => point(i)} onClick={() => toggle(i)} />
@@ -189,6 +203,7 @@ function Line<T>({data, x, y, title, caption, unit = '', tickLabel, material = d
           </g>
         )}
       </svg>
+      {block > 1 && <p className="look-note">{`1 layer = ${block} ${unit}`.trim()}</p>}
     </Frame>
   );
 }

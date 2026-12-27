@@ -13,11 +13,11 @@ import {REST_STATE, type Mark, type MarkState, type Material, type PaintContext}
 import type {PaletteName} from '../palettes';
 import {linearScale} from '../scales';
 import {bezier, DURATION, EASE, MOTION} from '../engine/motion';
-import {blockSize, Counted, Halftone, MeltDefs, sunrise, usePicture, Window, WindowGhost, type Picture} from './ranked-looks';
+import {blockSize, Counted, Halftone, MeltDefs, sunrise, usePicture, Window, WindowGhost, type ChartVariant, type Picture} from './looks';
 import {useWidth} from '../use-width';
 
 /* ─────────────────────────────────────────────────────────
- * RANKED BARS (demo/prototypes/ranked.html, looks in ranked-looks.tsx)
+ * RANKED BARS (demo/prototypes/ranked.html, looks in looks.tsx)
  *
  * One bar per name, longest first. Rank numbers stay in their lanes; names
  * and bars travel between them when the data changes, so a new order is seen
@@ -54,8 +54,6 @@ const RESIZE = {grow: {duration: DURATION.medium, ease: EASE.smooth}, shrink: {d
 const REORDER = {duration: 420, ease: /* @__PURE__ */ bezier(0.6, 0, 0.2, 1), after: 220, gap: 22, gaps: 180};
 const HOVER = {grow: MOTION.hoverIn, shrink: MOTION.hoverIn, stagger: false};
 
-export type RankedVariant = 'halftone' | 'counted' | 'window' | 'shaded';
-
 export interface RankedChartProps<T> {
   data: readonly T[];
   /** Name key. Names identify rows, so they must be unique. */
@@ -66,7 +64,7 @@ export interface RankedChartProps<T> {
   caption?: string;
   unit?: string;
   /** How bars are drawn. `counted` suits whole numbers; `shaded` is the plain material. */
-  variant?: RankedVariant;
+  variant?: ChartVariant;
   /** The picture behind the rows of a `window`: brightness 0..1 at (u, v), both 0..1 from the top left. Define it outside the component. */
   picture?: Picture;
   material?: Material<any, any>;
@@ -213,7 +211,7 @@ function Ranked<T>({data, x, y, title, caption, unit = '', variant = 'halftone',
               {String(i + 1).padStart(2, '0')}
             </text>
           ))}
-          {variant === 'halftone' && material.name === 'gooey' && <MeltDefs {...look} />}
+          {variant === 'halftone' && material.name === 'gooey' && <MeltDefs id={id} long={plot.width} />}
           {windowed && <WindowGhost {...look} src={own} lane={lane} count={rows.length} />}
           {shadedBars}
           {drawn.map((row) => {
@@ -222,7 +220,7 @@ function Ranked<T>({data, x, y, title, caption, unit = '', variant = 'halftone',
             return (
               <g key={mark.id} data-dc-mark data-active={state.active || undefined} data-selected={state.selected || undefined} opacity={rising || !away ? undefined : 1 - 0.7 * away}>
                 {rising && away > 0 && variant !== 'shaded' && <rect x={LAYOUT.rank} y={mark.y - 2} width={width - LAYOUT.rank} height={bar + 4} fill="var(--page-ground, Canvas)" opacity={Math.min(1, away * 3)} />}
-                <g className="ranked-row" data-dimmed={state.dimmed || undefined}>
+                <g className="look-mark" data-dimmed={state.dimmed || undefined}>
                   {draw(row)}
                   <text x={plot.x - LAYOUT.nameGap} y={mid} textAnchor="end" className="bar-day">
                     {name.length > fits ? `${name.slice(0, Math.max(1, fits - 1))}…` : name}
@@ -240,7 +238,7 @@ function Ranked<T>({data, x, y, title, caption, unit = '', variant = 'halftone',
           ))}
         </svg>
       </div>
-      {block > 1 && <p className="ranked-note">{`1 block = ${block} ${unit}`.trim()}</p>}
+      {block > 1 && <p className="look-note">{`1 block = ${block} ${unit}`.trim()}</p>}
     </Frame>
   );
 }

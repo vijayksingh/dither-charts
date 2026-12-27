@@ -44,18 +44,20 @@ Every chart takes `data`, `x` and `y` (the keys to read), `title`, `unit`, `mate
 
 Bar and line charts print every label. Pass `tickLabel` to shorten long ones, such as `tickLabel={(day) => day.label[0]}`. The full label still shows when you read a value.
 
-### Ranked bars and donut
+### Looks
 
-`RankedChart` has four looks, set with `variant`:
+`BarChart`, `LineChart` and `RankedChart` share four looks, set with `variant`:
 
-| Variant | Bars |
+| Variant | What it draws |
 | --- | --- |
 | `halftone` | Printed dots that swell toward the value (the default) |
-| `counted` | One block for each unit, with every tenth one bright. When there isn't room, a block stands for more and a note says how many |
-| `window` | Rows are slats over one picture, and a larger value uncovers more of it |
-| `shaded` | A plain bar in the chosen material |
+| `counted` | One block for each unit, with every tenth one bright. Under a line, units are layers. When there isn't room, a block stands for more and a note says how many |
+| `window` | The bars or the area open onto one picture, and a larger value uncovers more of it |
+| `shaded` | A plain mark in the chosen material |
 
 `window` draws a sunrise unless you pass `picture`, a function that returns brightness from 0 to 1 at a point: `(u, v) => 1 - v` is light at the top and dark at the bottom.
+
+### Ranked bars and donut
 
 When the order changes, bars first change length in place, then rows move to their new lanes.
 

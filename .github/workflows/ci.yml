@@ -1,9 +1,7 @@
 name: CI
 
-# Runs for a release, a pull request, or by hand. Pushes to main don't start it.
+# Runs for a pull request or by hand. Pushes to main don't start it, and a release has the same checks in release.yml.
 on:
-  push:
-    tags: ['v*']
   pull_request:
   workflow_dispatch:
 

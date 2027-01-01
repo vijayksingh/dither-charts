@@ -2,11 +2,14 @@
 
 What changed in each version of `@unlocalhosted/dither-charts`. Changes to the icons and the website are at [dithered.dev/changelog](https://dithered.dev/changelog).
 
-## Not on npm yet
+## 0.2.0 (not on npm yet)
 
-- Gooey charts are jelly. Each bar, line and area is one soft body that sways when you touch it and settles in under a second. The end that shows the value stays where the value is.
+Gooey charts are jelly. No prop changed, so charts you already have keep working.
+
+- Each bar, line and area is one soft body that sways when you touch it and settles in under a second. The end that shows the value stays where the value is.
 - This works in every kind of chart, and gooey no longer draws the halftone dots.
-- The README imports from `dither-charts`. The install command sets that name up, and imports with the full name go on working.
+
+The known problems of 0.1.0, listed below, are still there, and there is one more: in the default halftone look, `solid` draws the same dots as `dither`. Add `variant="shaded"` to see the solid material in a bar, line, ranked or forecast chart.
 
 ## 0.1.0 (2026-12-27)
 
@@ -27,4 +30,4 @@ The first version has 13 SVG charts for React 18 and later.
 - Give each chart a `title` or an `aria-label`. Without either, a screen reader finds no name for it.
 - `ForecastChart` has no `onActiveChange`, though the README lists it for every chart.
 - A bar chart accepts a material made for lines without a type error.
-- The next version will rename `--page-ground` and `--page-ink`, so that every CSS variable starts with `--dc-`.
+- A later version will rename `--page-ground` and `--page-ink`, so that every CSS variable starts with `--dc-`.

@@ -2,7 +2,7 @@
 
 What changed in each version of `@unlocalhosted/dither-charts`. Changes to the icons and the website are at [dithered.dev/changelog](https://dithered.dev/changelog).
 
-## 0.2.0 (not on npm yet)
+## 0.2.0 (2027-01-02)
 
 Gooey charts are jelly. No prop changed, so charts you already have keep working.
 

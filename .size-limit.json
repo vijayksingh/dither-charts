@@ -74,7 +74,7 @@
       "react/jsx-runtime"
     ],
     "gzip": true,
-    "limit": "9.5 KB"
+    "limit": "10.75 KB"
   },
   {
     "name": "ScatterChart",
@@ -85,7 +85,7 @@
       "react/jsx-runtime"
     ],
     "gzip": true,
-    "limit": "11.75 KB"
+    "limit": "12.25 KB"
   },
   {
     "name": "RadarChart",
@@ -96,7 +96,7 @@
       "react/jsx-runtime"
     ],
     "gzip": true,
-    "limit": "9.5 KB"
+    "limit": "10.5 KB"
   },
   {
     "name": "GaugeChart",
@@ -107,7 +107,7 @@
       "react/jsx-runtime"
     ],
     "gzip": true,
-    "limit": "8.25 KB"
+    "limit": "9 KB"
   },
   {
     "name": "MultiLineChart",
@@ -118,7 +118,7 @@
       "react/jsx-runtime"
     ],
     "gzip": true,
-    "limit": "11 KB"
+    "limit": "12 KB"
   },
   {
     "name": "IntervalChart",
@@ -129,7 +129,7 @@
       "react/jsx-runtime"
     ],
     "gzip": true,
-    "limit": "10.25 KB"
+    "limit": "11 KB"
   },
   {
     "name": "MatrixChart",
@@ -140,7 +140,7 @@
       "react/jsx-runtime"
     ],
     "gzip": true,
-    "limit": "10 KB"
+    "limit": "10.75 KB"
   },
   {
     "name": "one material, one chart",
@@ -173,6 +173,6 @@
       "react/jsx-runtime"
     ],
     "gzip": true,
-    "limit": "53.5 KB"
+    "limit": "56 KB"
   }
 ]

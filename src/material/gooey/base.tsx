@@ -1,6 +1,7 @@
 import {DURATION, EASE, retarget, tween, tweenDone, type Timing, type Tween} from '../../engine/motion';
 import {DATA_TRAVEL} from '../../engine/travel';
 import type {Mark, MarkState, MaterialBase, PaintContext} from '../types';
+import {JELLY, push, still, wobble, type Wobble} from './jelly';
 
 /* ─────────────────────────────────────────────────────────
  * GOOEY MATERIAL: liquid in a vessel (docs/materials/GOOEY.md)
@@ -16,8 +17,8 @@ import type {Mark, MarkState, MaterialBase, PaintContext} from '../types';
  *             colour, it runs as a goo blob to the new one (the only goo
  *             merge), and fills the new vessel from below. Each painter
  *             says where the blob runs.
- *   hover     the liquid lifts toward the light and its glint brightens;
- *             in direct, out softer.
+ *   hover     the body sways like set jelly and rings down, and lifts toward
+ *             the light; in direct, out softer.
  * ───────────────────────────────────────────────────────── */
 
 // A pure call, not a bare literal: it reads another module's tokens, which would keep it in every bundle.
@@ -53,9 +54,8 @@ export const GOOEY = /* @__PURE__ */ (() => ({
   line: {
     tension: 0.5,     // tangents scaled down: liquid corners, not rolling hills
     band: 0.3,        // soft light under the surface
-    glint: 0.32,      // the glint inside the surface: faint, never a lid
     lift: 0.35,       // hover glow under the surface
-    ripple: {amp: 1, life: 0.32, k: 0.45, speed: 90, reach: 40},
+    jiggle: 5,        // px the skin moves between points at a full sway
   },
 }))();
 
@@ -97,15 +97,16 @@ export type Tuned = ReturnType<typeof tuned>;
 /** Hover: in direct, out softer. A function, not module-level objects, so the material tree-shakes. */
 export const hoverTiming = (on: boolean): Timing => (on ? {duration: 200, ease: EASE.smooth} : {duration: DURATION.medium, ease: EASE.smooth});
 
-/** One vessel's liquid: its slosh and its hover lift. */
-export interface LiquidMemory {
+/** One vessel's liquid: its slosh, its wobble and its hover lift. */
+export interface LiquidMemory extends Wobble {
+  touched: boolean;
   last: number; // last drawn level, for speed
   amp: number; // current slosh amplitude, px
   phase: number;
   hover: Tween;
 }
 
-export const initLiquid = (mark: Mark): LiquidMemory => ({last: mark.y, amp: 0, phase: 0, hover: tween(0)});
+export const initLiquid = (mark: Mark): LiquidMemory => ({...still(), touched: false, last: mark.y, amp: 0, phase: 0, hover: tween(0)});
 
 /** Slosh with the level's speed, then calm; hover in direct, out softer. True while moving. */
 export function stepLiquid(t: Tuned) {
@@ -121,8 +122,15 @@ export function stepLiquid(t: Tuned) {
       if (m.amp > 0.05) moving = true;
       else m.amp = 0;
     }
-    m.last = mark.y;
     const on = t.hover && state.active && !reduced;
+    if (reduced) Object.assign(m, still());
+    else {
+      // The first frame after a rest has no time in it, but a touch still counts. A touch sways it; a falling level squashes it and a rising one draws it thin.
+      if (on !== m.touched) push(m, on);
+      if (wobble(m, dt, dt > 0 ? Math.max(-1, Math.min(1, (mark.y - m.last) / dt / JELLY.speed)) : 0)) moving = true;
+    }
+    m.touched = on;
+    m.last = mark.y;
     retarget(m.hover, on ? 1 : 0, hoverTiming(on));
     m.hover.t += dt;
     if (!tweenDone(m.hover)) moving = true;

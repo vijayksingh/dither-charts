@@ -13,7 +13,7 @@ import {solidBars} from '../material/solid';
 import {REST_STATE, type Mark, type MarkState, type PaintContext} from '../material/types';
 import {linearScale} from '../scales';
 import {useWidth} from '../use-width';
-import {lowSunrise, MeltDefs, PlotGhost, Upright, uprightBlock, usePicture, type ChartVariant, type Picture} from './looks';
+import {lookOf, lowSunrise, PlotGhost, Upright, uprightBlock, usePicture, type ChartVariant, type Picture} from './looks';
 
 /* Layout, in CSS px. Bars share the width there is; past `least` the plot scrolls. */
 const LAYOUT = {
@@ -44,7 +44,7 @@ export interface BarChartProps<T> extends ChartProps<T>, SelectionProps<T> {
   max?: number;
 }
 
-function Bars<T>({data, x, y, title, caption, unit = '', format, locale = 'en-GB', tickLabel, variant = 'halftone', picture = lowSunrise, height = 200, max = 0, material = ditherBars, palette = 'tide', selectedPalette, motion: _motion, appearance, loading = false, empty = 'No data', selected: selectedProp, defaultSelected, onSelectedChange, onActiveChange, figureRef, ...dom}: BarChartProps<T> & {figureRef: Ref<HTMLElement>}) {
+function Bars<T>({data, x, y, title, caption, unit = '', format, locale = 'en-GB', tickLabel, variant: asked = 'halftone', picture = lowSunrise, height = 200, max = 0, material = ditherBars, palette = 'tide', selectedPalette, motion: _motion, appearance, loading = false, empty = 'No data', selected: selectedProp, defaultSelected, onSelectedChange, onActiveChange, figureRef, ...dom}: BarChartProps<T> & {figureRef: Ref<HTMLElement>}) {
   const id = useChartId();
   const [onLight, look_] = useOnLight(appearance);
   const reduced = useMotionMode() === 'reduced';
@@ -79,6 +79,7 @@ function Bars<T>({data, x, y, title, caption, unit = '', format, locale = 'en-GB
   });
   const states = marks.map((_, i): MarkState => ({...REST_STATE, active: active === i, focused: focused && active === i, selected: selected === i}));
   const ctx: Omit<PaintContext, 'dt'> = {id, pitch: PITCH, ramp, signal, defs: (r) => defsPrefix(material, r, PITCH), plot, tick: currentTick(), reduced, pointer};
+  const variant = lookOf(asked, material.name);
   const shaded = variant === 'shaded';
   const painted = usePaint(material, shaded ? marks : [], shaded ? states : [], ctx, solidBars);
   const lifts = useTravel(marks.map((_, i) => (active === i ? 1 : 0)), {config: HOVER});
@@ -133,7 +134,6 @@ function Bars<T>({data, x, y, title, caption, unit = '', format, locale = 'en-GB
               onPointerLeave={() => setPointer(null)}
             >
               {shaded && ownDefs}
-              {variant === 'halftone' && material.name === 'gooey' && <MeltDefs id={id} long={plot.height} />}
               {windowed && <PlotGhost {...look} src={own} columns={marks} />}
               <YGrid scale={vy} x={left - 4} width={plot.width + 4} grid={grid} axes={axes} say={say} />
               {painted}

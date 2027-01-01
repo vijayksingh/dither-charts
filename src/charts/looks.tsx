@@ -1,6 +1,5 @@
 import {memo, useEffect, useLayoutEffect, useState, type ReactNode} from 'react';
 import {BAYER} from '../dither';
-import {gooFilter} from '../material/gooey/base';
 import {pictureStops} from '../material/ramp';
 import type {Mark, MarkState, Ramp} from '../material/types';
 
@@ -18,8 +17,8 @@ import type {Mark, MarkState, Ramp} from '../material/types';
  * shrink toward the axis, units are layers, and the area is the window.
  *
  * A material changes the grain, never the idea: pixel prints squares and
- * draws the picture in 4px cells, gooey lets the dots melt together and
- * paints a smooth picture, solid cuts the picture from flat paper.
+ * draws the picture in 4px cells, gooey is one body of jelly in place of the
+ * dots (`lookOf`) and paints a smooth picture, solid cuts the picture from flat paper.
  * Color rises with the value through a palette's three inks (inks.ts), which
  * end deep on a light page and bright on a dark one.
  *
@@ -29,6 +28,9 @@ import type {Mark, MarkState, Ramp} from '../material/types';
  * ───────────────────────────────────────────────────────── */
 
 export type ChartVariant = 'halftone' | 'counted' | 'window' | 'shaded';
+
+/** Gooey is one body of jelly, never dots: its default look is the material's own. */
+export const lookOf = (variant: ChartVariant, material: string): ChartVariant => (variant === 'halftone' && material === 'gooey' ? 'shaded' : variant);
 
 export interface LookRow {
   mark: Mark;
@@ -66,7 +68,6 @@ export const HALFTONE = {
   to: 0.52,     // the largest: just touching
   curve: 1.1,
   tones: 10,
-  melt: 0.45,   // gooey: dots melt together past this share of the length; smaller ones stay dots
   swell: 0.05,  // added under the pointer
 };
 
@@ -80,39 +81,32 @@ export const inkAt = (r: Ramp, g: number) => {
 };
 
 /** One dot of a field, `g` 0 to 1 for its size and ink, in the material's own shape. A field that is not a bar is drawn dot by dot with this. */
-export function stamp(material: string, ink: string, into: {inks: Inks; melted: Inks}, cx: number, cy: number, g: number, column: number, row: number) {
+export function stamp(material: string, ink: string, inks: Inks, cx: number, cy: number, g: number, column: number, row: number) {
   const square = material === 'pixel';
   const p = square ? HALFTONE.pixel : HALFTONE.pitch;
-  const r = p * (HALFTONE.from + (HALFTONE.to - HALFTONE.from) * g ** HALFTONE.curve + (material === 'gooey' ? 0.04 : 0));
+  const r = p * (HALFTONE.from + (HALFTONE.to - HALFTONE.from) * g ** HALFTONE.curve);
   if (square) {
     const side = pixelSide(r, column, row);
-    into.inks.add(ink, `M${Math.round(cx - side / 2)} ${Math.round(cy - side / 2)}h${side}v${side}h${-side}z`);
+    inks.add(ink, `M${Math.round(cx - side / 2)} ${Math.round(cy - side / 2)}h${side}v${side}h${-side}z`);
     return;
   }
-  const dot = `M${f(cx - r)} ${f(cy)}a${f(r)} ${f(r)} 0 1 0 ${f(2 * r)} 0a${f(r)} ${f(r)} 0 1 0 ${f(-2 * r)} 0`;
-  into.inks.add(ink, dot);
-  if (material === 'gooey' && g > HALFTONE.melt) into.melted.add(ink, dot);
+  inks.add(ink, `M${f(cx - r)} ${f(cy)}a${f(r)} ${f(r)} 0 1 0 ${f(2 * r)} 0a${f(r)} ${f(r)} 0 1 0 ${f(-2 * r)} 0`);
 }
 /** The px between a material's dots. */
 export const pitchOf = (material: string) => (material === 'pixel' ? HALFTONE.pixel : HALFTONE.pitch);
 
-/** The filter gooey's dots melt through: once per chart, measured from a row's own corner. */
-export const MeltDefs = ({id, long, across = 48}: {id: string; long: number; across?: number}) => <defs>{gooFilter(`${id}-melt`, -8, -8, long + 16, across)}</defs>;
-
-const Dots = /* @__PURE__ */ memo(function Dots({width: w, height, hue, lift, material, melt}: {width: number; height: number; hue: Ramp; lift: number; material: string; melt: string}) {
+const Dots = /* @__PURE__ */ memo(function Dots({width: w, height, hue, lift, material}: {width: number; height: number; hue: Ramp; lift: number; material: string}) {
   const square = material === 'pixel';
-  const goo = material === 'gooey';
   const p = square ? HALFTONE.pixel : HALFTONE.pitch;
   const lines = Math.max(1, Math.floor(height / p + 0.01));
   const inks = new Inks();
-  const melted = new Inks();
   const top = (height - lines * p) / 2;
   for (let line = 0; line < lines; line++) {
     // Columns are set from the value's end, so the last dot touches the exact value.
     const off = !square && line % 2 ? p / 2 : 0;
     for (let x = w - p / 2 - off; x > 0; x -= p) {
       const g = x / w;
-      const r = p * (HALFTONE.from + (HALFTONE.to - HALFTONE.from) * g ** HALFTONE.curve + HALFTONE.swell * lift + (goo ? 0.04 : 0));
+      const r = p * (HALFTONE.from + (HALFTONE.to - HALFTONE.from) * g ** HALFTONE.curve + HALFTONE.swell * lift);
       if (x - r < 0) continue;
       const cx = f(x);
       const cy = f(top + (line + 0.5) * p);
@@ -120,25 +114,17 @@ const Dots = /* @__PURE__ */ memo(function Dots({width: w, height, hue, lift, ma
         const side = pixelSide(r, Math.round((w - x) / p), line);
         inks.add(inkAt(hue, g), `M${f(cx - side / 2)} ${f(cy - side / 2)}h${side}v${side}h${-side}z`);
       } else {
-        const dot = `M${f(cx - r)} ${cy}a${f(r)} ${f(r)} 0 1 0 ${f(2 * r)} 0a${f(r)} ${f(r)} 0 1 0 ${f(-2 * r)} 0`;
-        inks.add(inkAt(hue, g), dot);
-        // The filter drops dots too small to melt, so the plain ones stay under it.
-        if (goo && g > HALFTONE.melt) melted.add(inkAt(hue, g), dot);
+        inks.add(inkAt(hue, g), `M${f(cx - r)} ${cy}a${f(r)} ${f(r)} 0 1 0 ${f(2 * r)} 0a${f(r)} ${f(r)} 0 1 0 ${f(-2 * r)} 0`);
       }
     }
   }
-  return (
-    <>
-      {inks.nodes()}
-      {goo && <g filter={melt}>{melted.nodes()}</g>}
-    </>
-  );
+  return <>{inks.nodes()}</>;
 });
 
-export function Halftone({row: {mark, state, lift}, id, ramp, signal, material}: LookProps & {row: LookRow}) {
+export function Halftone({row: {mark, state, lift}, ramp, signal, material}: LookProps & {row: LookRow}) {
   return (
     <g transform={`translate(${mark.x} ${f(mark.y)})`} shapeRendering={material === 'pixel' ? undefined : 'auto'}>
-      <Dots width={f(mark.width)} height={mark.height} hue={state.selected ? signal : ramp} lift={f(lift)} material={material} melt={`url(#${id}-melt)`} />
+      <Dots width={f(mark.width)} height={mark.height} hue={state.selected ? signal : ramp} lift={f(lift)} material={material} />
     </g>
   );
 }
@@ -317,7 +303,7 @@ export function PlotGhost({id, plot, material, src, columns}: LookProps & {src: 
 }
 
 /** One bar in any look but `shaded`. Halftone and counted are the ranked bar turned to stand on the axis. */
-export function Upright({variant, row: {mark, state, lift}, id, plot, ramp, signal, material, domain, src}: LookProps & {variant: ChartVariant; row: LookRow; domain: number; src: string}) {
+export function Upright({variant, row: {mark, state, lift}, plot, ramp, signal, material, domain, src}: LookProps & {variant: ChartVariant; row: LookRow; domain: number; src: string}) {
   const hue = state.selected ? signal : ramp;
   if (variant === 'window') {
     const round = material === 'gooey' ? 4 : 0;
@@ -334,7 +320,7 @@ export function Upright({variant, row: {mark, state, lift}, id, plot, ramp, sign
   return (
     <g transform={`translate(${mark.x} ${mark.base}) rotate(-90)`} shapeRendering={variant === 'halftone' && material === 'pixel' ? undefined : 'auto'}>
       {variant === 'halftone' ? (
-        <Dots width={f(mark.height)} height={mark.width} hue={hue} lift={f(lift)} material={material} melt={`url(#${id}-melt)`} />
+        <Dots width={f(mark.height)} height={mark.width} hue={hue} lift={f(lift)} material={material} />
       ) : (
         <Blocks width={f(mark.height)} height={mark.width} unit={(plot.height / domain) * uprightBlock(domain, plot.height)} hue={hue} lift={f(lift)} rounded={material === 'gooey'} />
       )}
@@ -361,12 +347,10 @@ export interface AreaProps extends LookProps {
 }
 
 /** The dots under a line. Round dots hang from it; pixel's squares keep to their grid. */
-const Hanging = /* @__PURE__ */ memo(function Hanging({points, base, step, hue, signal, material, active, selected, melt}: Pick<AreaProps, 'points' | 'base' | 'step' | 'signal' | 'material' | 'active' | 'selected'> & {hue: Ramp; melt: string}) {
+const Hanging = /* @__PURE__ */ memo(function Hanging({points, base, step, hue, signal, material, active, selected}: Pick<AreaProps, 'points' | 'base' | 'step' | 'signal' | 'material' | 'active' | 'selected'> & {hue: Ramp}) {
   const square = material === 'pixel';
-  const goo = material === 'gooey';
   const p = square ? HALFTONE.pixel : HALFTONE.pitch;
   const inks = new Inks();
-  const melted = new Inks();
   const x0 = points[0]?.[0] ?? 0;
   const x1 = points[points.length - 1]?.[0] ?? 0;
   for (let x = x0 + p / 2, column = 0; x < x1; x += p, column++) {
@@ -380,7 +364,7 @@ const Hanging = /* @__PURE__ */ memo(function Hanging({points, base, step, hue, 
     const first = square ? base - Math.floor(tall / p) * p + p / 2 : top + p / 2 + (column % 2 ? p / 2 : 0);
     for (let y = first; y < base; y += p) {
       const g = Math.min(1, (base - y + p / 2) / tall);
-      const r = p * (HALFTONE.from + (HALFTONE.to - HALFTONE.from) * g ** HALFTONE.curve + (day === active ? HALFTONE.swell : 0) + (goo ? 0.04 : 0));
+      const r = p * (HALFTONE.from + (HALFTONE.to - HALFTONE.from) * g ** HALFTONE.curve + (day === active ? HALFTONE.swell : 0));
       if (y + r > base) continue;
       const cx = f(x);
       const cy = f(y);
@@ -389,17 +373,10 @@ const Hanging = /* @__PURE__ */ memo(function Hanging({points, base, step, hue, 
         inks.add(inkAt(ink, g), `M${cx - side / 2} ${cy - side / 2}h${side}v${side}h${-side}z`);
         continue;
       }
-      const dot = `M${f(cx - r)} ${cy}a${f(r)} ${f(r)} 0 1 0 ${f(2 * r)} 0a${f(r)} ${f(r)} 0 1 0 ${f(-2 * r)} 0`;
-      inks.add(inkAt(ink, g), dot);
-      if (goo && g > HALFTONE.melt) melted.add(inkAt(ink, g), dot);
+      inks.add(inkAt(ink, g), `M${f(cx - r)} ${cy}a${f(r)} ${f(r)} 0 1 0 ${f(2 * r)} 0a${f(r)} ${f(r)} 0 1 0 ${f(-2 * r)} 0`);
     }
   }
-  return (
-    <>
-      {inks.nodes()}
-      {goo && <g filter={melt}>{melted.nodes()}</g>}
-    </>
-  );
+  return <>{inks.nodes()}</>;
 });
 
 /** A line in any look but `shaded`. The line itself is always drawn: it is the value. */
@@ -411,8 +388,7 @@ export function Area({variant, id, plot, ramp, signal, material, points, area, l
   if (variant === 'halftone') {
     return (
       <g shapeRendering={material === 'pixel' ? 'crispEdges' : 'auto'}>
-        {material === 'gooey' && <defs>{gooFilter(`${id}-melt`, plot.x - 8, plot.y - 8, plot.width + 16, plot.height + 16)}</defs>}
-        <Hanging points={points} base={base} step={step} hue={ramp} signal={signal} material={material} active={active} selected={selected} melt={`url(#${id}-melt)`} />
+        <Hanging points={points} base={base} step={step} hue={ramp} signal={signal} material={material} active={active} selected={selected} />
         <g shapeRendering="auto">{edge}</g>
       </g>
     );

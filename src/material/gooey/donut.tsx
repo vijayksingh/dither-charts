@@ -55,7 +55,9 @@ export function donut(t: Tuned): Painter<LiquidMemory> {
         const arc = mark.arc!;
         const hue = mark.ramp ?? ctx.ramp;
         const hover = tweenValue(memories[i].hover);
-        const shape = slug(arc, inner - hover * RING.swell, arc.outer + hover * RING.swell);
+        // It wobbles in thickness: its angle is the value.
+        const jiggle = memories[i].sway * 1.5;
+        const shape = slug(arc, inner - hover * RING.swell + jiggle, arc.outer + hover * RING.swell + jiggle);
         if (!shape) return;
         const tone = FACE + (states[i].dimmed && !states[i].active ? DIM : hover * LIFT);
         defs.push(

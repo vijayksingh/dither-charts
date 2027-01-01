@@ -3,9 +3,9 @@ import {amount, decimalsOf, read, type Accessor, type Amount, type Label} from '
 import {axisRoom, ChartRoot, PlotScaleProvider, useChartId, useRamps, useSelection, writer, YGrid, type ChartProps, type SelectionProps} from '../chart';
 import {useOnLight} from '../appearance';
 import {MOTION} from '../engine/motion';
-import {MotionModeContext} from '../engine/motion-mode';
+import {MotionModeContext, useMotionMode} from '../engine/motion-mode';
 import {useTravel} from '../engine/travel';
-import {gooFilter} from '../material/gooey/base';
+import {JellyLight} from '../material/gooey/jelly';
 import {rampFor, type Palette} from '../material/ramp';
 import type {Ramp} from '../material/types';
 import {linearScale, logScale} from '../scales';
@@ -36,9 +36,9 @@ const CLOUD = {
   least: 0.07, // of the densest place: below this there is no dot
   curve: 0.75,
   most: 0.5,   // the largest dot's radius, as a share of the pitch
-  melt: 0.3,   // gooey: above this density the dots run together
   quiet: 48,   // % the ink gives way, so points stay in front
 };
+const DROP = {radius: 21, touched: 25, core: 9, melt: 7, opacity: 0.72}; // px of each point's jelly
 const FRONTIER = {depth: 84, quiet: 30, least: 0.04}; // px over which the dots behind the line fade
 const MOVE = /* @__PURE__ */ (() => ({grow: MOTION.grow, shrink: MOTION.grow, stagger: false}))();
 
@@ -77,7 +77,7 @@ interface Spot {
 }
 
 /** Density on a grid, drawn as dots. It follows the data's places, not points on their way there. */
-const Cloud = /* @__PURE__ */ memo(function Cloud({spots, groups, ramps, material, width, height, melt}: {spots: readonly Spot[]; groups: number; ramps: readonly Ramp[]; material: string; width: number; height: number; melt: string}) {
+const Cloud = /* @__PURE__ */ memo(function Cloud({spots, groups, ramps, material, width, height}: {spots: readonly Spot[]; groups: number; ramps: readonly Ramp[]; material: string; width: number; height: number}) {
   const square = material === 'pixel' || material === 'solid';
   const p = material === 'pixel' ? HALFTONE.pixel : CLOUD.pitch;
   const columns = Math.floor(width / p);
@@ -98,7 +98,6 @@ const Cloud = /* @__PURE__ */ memo(function Cloud({spots, groups, ramps, materia
   let most = 1e-9;
   for (let i = 0; i < columns * rows; i++) most = Math.max(most, field.reduce((a, cells) => a + cells[i], 0));
   const inks = new Inks();
-  const melted = new Inks();
   for (let i = 0; i < columns * rows; i++) {
     let sum = 0;
     let first = 0;
@@ -125,24 +124,70 @@ const Cloud = /* @__PURE__ */ memo(function Cloud({spots, groups, ramps, materia
       inks.add(ink, `M${cx - side / 2} ${cy - side / 2}h${side}v${side}h${-side}z`);
       continue;
     }
-    // The filter drops see-through and small dots, so gooey melts solid ones and fades the whole pool.
-    const pool = material === 'gooey' && d > CLOUD.melt;
-    const size = pool ? f(r + 1) : r;
-    (pool ? melted : inks).add(pool ? inkAt(ramp, d) : ink, `M${f(cx - size)} ${cy}a${size} ${size} 0 1 0 ${f(2 * size)} 0a${size} ${size} 0 1 0 ${f(-2 * size)} 0`);
+    inks.add(ink, `M${f(cx - r)} ${cy}a${r} ${r} 0 1 0 ${f(2 * r)} 0a${r} ${r} 0 1 0 ${f(-2 * r)} 0`);
   }
   return (
     <g shapeRendering={square ? 'crispEdges' : 'auto'}>
       {inks.nodes()}
-      {material === 'gooey' && <g filter={melt} opacity={1 - CLOUD.quiet / 100}>{melted.nodes()}</g>}
     </g>
   );
 });
 
+/** The cloud as jelly: a drop for each point, and drops that touch are one body, deeper where more of them are. The drop under the pointer swells. */
+function Drops({id, spots, ramps, width, height, touched}: {id: string; spots: readonly Spot[]; ramps: readonly Ramp[]; width: number; height: number; touched: Spot | null}) {
+  const box = {x: -40, y: -40, width: width + 80, height: height + 80};
+  const spring = useMotionMode() === 'reduced' ? {} : {transition: 'r 520ms cubic-bezier(.3, 2.4, .5, 1)'};
+  return (
+    <g opacity={DROP.opacity}>
+      <clipPath id={`${id}-drops`}>
+        <rect x={-10} width={width + 20} height={height} />
+      </clipPath>
+      <g clipPath={`url(#${id}-drops)`}>
+        {ramps.map((ramp, g) => {
+          const own = spots.filter((s) => s.group === g);
+          return (
+            <g key={g}>
+              <JellyLight id={`${id}-drops-${g}`} ramp={ramp} melt={DROP.melt} box={box} />
+              <g filter={`url(#${id}-drops-${g})`}>
+                {own.map((s, i) => (
+                  <circle key={i} cx={f(s.x)} cy={f(s.y)} fill={ramp.rise[0]} style={{...spring, r: `${s === touched ? DROP.touched : DROP.radius}px`}} />
+                ))}
+                {own.map((s, i) => (
+                  <circle key={i} cx={f(s.x)} cy={f(s.y)} r={DROP.core} fill={ramp.rise[1]} />
+                ))}
+              </g>
+            </g>
+          );
+        })}
+      </g>
+    </g>
+  );
+}
+
+/** Behind the frontier as jelly: one ribbon that hangs from the steps. */
+function Ribbon({id, points, sx, sy, ramp, width, height}: {id: string; points: readonly (readonly [number, number])[]; sx: number; sy: number; ramp: Ramp; width: number; height: number}) {
+  const deep = FRONTIER.depth * 0.6;
+  return (
+    <g opacity={DROP.opacity}>
+      <JellyLight id={`${id}-ribbon`} ramp={ramp} melt={3} box={{x: -20, y: -20, width: width + 40, height: height + 40}} />
+      <g filter={`url(#${id}-ribbon)`} fill={ramp.rise[0]}>
+        {points.map(([x, y], i) => {
+          // Long enough across to reach the next point's own corner, so the steps are one body.
+          const next = Math.max(0, ...points.map(([ox]) => sx * (ox - x)).filter((d) => d > 0).sort((a, b) => a - b).slice(0, 1));
+          const to = Math.max(0, Math.min(width, x + sx * (next + deep)));
+          const down = Math.max(0, Math.min(height, y + sy * deep));
+          return <rect key={i} x={f(Math.min(x, to))} y={f(Math.min(y, down))} width={f(Math.abs(to - x))} height={f(Math.abs(down - y))} />;
+        })}
+      </g>
+    </g>
+  );
+}
+
 /** The dots behind the frontier: `sx` and `sy` are 1 where larger px is worse. */
-const Behind = /* @__PURE__ */ memo(function Behind({points, sx, sy, ramp, material, width, height, melt}: {points: readonly (readonly [number, number])[]; sx: number; sy: number; ramp: Ramp; material: string; width: number; height: number; melt: string}) {
+const Behind = /* @__PURE__ */ memo(function Behind({points, sx, sy, ramp, material, width, height}: {points: readonly (readonly [number, number])[]; sx: number; sy: number; ramp: Ramp; material: string; width: number; height: number}) {
   const p = material === 'pixel' ? HALFTONE.pixel : HALFTONE.pitch;
   const square = material === 'pixel' || material === 'solid';
-  const into = {inks: new Inks(), melted: new Inks()};
+  const inks = new Inks();
   for (let row = 0; row < Math.floor(height / p); row++) {
     for (let column = 0; column < Math.floor(width / p); column++) {
       const cx = (column + (!square && row % 2 ? 1 : 0.5)) * p;
@@ -155,14 +200,13 @@ const Behind = /* @__PURE__ */ memo(function Behind({points, sx, sy, ramp, mater
       if (g < FRONTIER.least) continue;
       if (material === 'solid') {
         const layer = g > 0.66 ? 3 : g > 0.33 ? 2 : 1;
-        into.inks.add(mix(ramp.rise[1], 'transparent', 94 - layer * 16), `M${cx - p / 2} ${cy - p / 2}h${p}v${p}h${-p}z`);
-      } else stamp(material, inkAt(ramp, g * 0.8), into, cx, cy, g * 0.9, column, row);
+        inks.add(mix(ramp.rise[1], 'transparent', 94 - layer * 16), `M${cx - p / 2} ${cy - p / 2}h${p}v${p}h${-p}z`);
+      } else stamp(material, inkAt(ramp, g * 0.8), inks, cx, cy, g * 0.9, column, row);
     }
   }
   return (
     <g shapeRendering={square ? 'crispEdges' : 'auto'} opacity={material === 'solid' ? 1 : 1 - FRONTIER.quiet / 100}>
-      {into.inks.nodes()}
-      {material === 'gooey' && <g filter={melt}>{into.melted.nodes()}</g>}
+      {inks.nodes()}
     </g>
   );
 });
@@ -289,7 +333,6 @@ function Scatter<T>({data, x, y, name, group, title, caption, unit = '', xUnit =
           <div ref={box}>
             <svg width={plot.x + width + LAYOUT.right} height={base + LAYOUT.labelHeight} aria-hidden onPointerMove={(e) => point(nearest(e))} onPointerLeave={() => point(null)} onClick={() => active !== null && toggle(active)}>
               <rect width={plot.x + width + LAYOUT.right} height={base + LAYOUT.labelHeight} fill="transparent" />
-              {kind === 'gooey' && <defs>{gooFilter(`${id}-melt`, -8, -8, width + 16, height + 16)}</defs>}
               <g shapeRendering="crispEdges">
                 <YGrid scale={vy} x={left - 4} width={width + 4} grid={grid} axes={axes} say={say} />
                 <rect x={left - 4} y={base} width={width + 4} height={1} fill="var(--dc-rule)" />
@@ -306,13 +349,21 @@ function Scatter<T>({data, x, y, name, group, title, caption, unit = '', xUnit =
               </g>
               {variant === 'cloud' && (
                 <g transform={`translate(${plot.x} ${plot.y})`}>
-                  <Cloud spots={spots} groups={Math.max(1, groups.length)} ramps={ramps} material={kind} width={width} height={height} melt={`url(#${id}-melt)`} />
+                  {kind === 'gooey' ? (
+                    <Drops id={id} spots={spots} ramps={ramps} width={width} height={height} touched={active === null ? null : (spots.find((s) => s.x === places[active][0] - plot.x && s.y === places[active][1] - plot.y) ?? null)} />
+                  ) : (
+                    <Cloud spots={spots} groups={Math.max(1, groups.length)} ramps={ramps} material={kind} width={width} height={height} />
+                  )}
                 </g>
               )}
               {variant === 'frontier' && (
                 <>
                   <g transform={`translate(${plot.x} ${plot.y})`}>
-                    <Behind points={corners.map(([cx, cy]) => [cx - plot.x, cy - plot.y] as const)} sx={-bx} sy={by} ramp={ramp} material={kind} width={width} height={height} melt={`url(#${id}-melt)`} />
+                    {kind === 'gooey' ? (
+                      <Ribbon id={id} points={corners.map(([cx, cy]) => [cx - plot.x, cy - plot.y] as const)} sx={-bx} sy={by} ramp={ramp} width={width} height={height} />
+                    ) : (
+                      <Behind points={corners.map(([cx, cy]) => [cx - plot.x, cy - plot.y] as const)} sx={-bx} sy={by} ramp={ramp} material={kind} width={width} height={height} />
+                    )}
                   </g>
                   <path d={edge} fill="none" stroke={ramp.rise[2]} strokeWidth={1.5} />
                 </>

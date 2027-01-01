@@ -16,7 +16,7 @@ import {solidLine} from '../material/solid';
 import {REST_STATE, type Mark, type PaintContext} from '../material/types';
 import {linearScale} from '../scales';
 import {useWidth} from '../use-width';
-import {Area, lowSunrise, uprightBlock, usePicture, type ChartVariant, type Picture} from './looks';
+import {Area, lookOf, lowSunrise, uprightBlock, usePicture, type ChartVariant, type Picture} from './looks';
 
 /* ─────────────────────────────────────────────────────────
  * FORECAST CHART (demo/prototypes/forecast.html, owner's pick)
@@ -80,7 +80,7 @@ export interface ForecastChartProps<T> extends ChartProps<T> {
 const useBeforePaint = typeof document === 'undefined' ? useEffect : useLayoutEffect;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
-function ForecastPlot<T>({data, x, y, title, caption, unit = '', format, locale = 'en-GB', variant = 'halftone', picture = lowSunrise, horizon = 75, limit: limitProp, defaultLimit, onLimitChange, limitLabel = 'limit', from: fromKey, defaultFrom, onFromChange, height = 280, material = ditherLine, palette = 'tide', selectedPalette, motion: _motion, appearance, loading = false, empty = 'A forecast needs at least two days.', figureRef, ...dom}: ForecastChartProps<T> & {figureRef: Ref<HTMLElement>}) {
+function ForecastPlot<T>({data, x, y, title, caption, unit = '', format, locale = 'en-GB', variant: asked = 'halftone', picture = lowSunrise, horizon = 75, limit: limitProp, defaultLimit, onLimitChange, limitLabel = 'limit', from: fromKey, defaultFrom, onFromChange, height = 280, material = ditherLine, palette = 'tide', selectedPalette, motion: _motion, appearance, loading = false, empty = 'A forecast needs at least two days.', figureRef, ...dom}: ForecastChartProps<T> & {figureRef: Ref<HTMLElement>}) {
   const id = useChartId();
   const [onLight, look_] = useOnLight(appearance);
   const reduced = useMotionMode() === 'reduced';
@@ -233,6 +233,7 @@ function ForecastPlot<T>({data, x, y, title, caption, unit = '', format, locale 
     pointer: near === null || focused ? null : {x: pts[near][0], y: pts[near][1]},
     cursor: {active: near, selected: null, focused},
   };
+  const variant = lookOf(asked, material.name);
   const shaded = variant === 'shaded';
   const painted = usePaint(material, shaded ? marks : [], shaded ? marks.map(() => REST_STATE) : [], ctx, solidLine);
   const own = usePicture(variant === 'window', onLight, picture, ramp, material.name, plotWidth, plotHeight);

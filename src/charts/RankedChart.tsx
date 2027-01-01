@@ -13,7 +13,7 @@ import {solidRanked} from '../material/solid';
 import {REST_STATE, type Mark, type MarkState, type PaintContext} from '../material/types';
 import {linearScale} from '../scales';
 import {useWidth} from '../use-width';
-import {blockSize, Counted, Halftone, MeltDefs, sunrise, usePicture, Window, WindowGhost, type ChartVariant, type Picture} from './looks';
+import {blockSize, Counted, Halftone, lookOf, sunrise, usePicture, Window, WindowGhost, type ChartVariant, type Picture} from './looks';
 
 /* ─────────────────────────────────────────────────────────
  * RANKED BARS (demo/prototypes/ranked.html, looks in looks.tsx)
@@ -68,7 +68,7 @@ export interface RankedChartProps<T> extends ChartProps<T>, SelectionProps<T> {
   max?: number;
 }
 
-function Ranked<T>({data, x, y, title, caption, unit = '', format, locale = 'en-GB', variant = 'halftone', picture = sunrise, max = 0, material = ditherRanked, palette = 'tide', selectedPalette, motion: _motion, appearance, loading = false, empty = 'No data', selected: selectedProp, defaultSelected, onSelectedChange, onActiveChange, figureRef, ...dom}: RankedChartProps<T> & {figureRef: Ref<HTMLElement>}) {
+function Ranked<T>({data, x, y, title, caption, unit = '', format, locale = 'en-GB', variant: asked = 'halftone', picture = sunrise, max = 0, material = ditherRanked, palette = 'tide', selectedPalette, motion: _motion, appearance, loading = false, empty = 'No data', selected: selectedProp, defaultSelected, onSelectedChange, onActiveChange, figureRef, ...dom}: RankedChartProps<T> & {figureRef: Ref<HTMLElement>}) {
   const id = useChartId();
   const [onLight, look_] = useOnLight(appearance);
   const reduced = useMotionMode() === 'reduced';
@@ -130,6 +130,7 @@ function Ranked<T>({data, x, y, title, caption, unit = '', format, locale = 'en-
   const drawn = [...all].sort((a, b) => weight(a) - weight(b));
 
   const ctx: Omit<PaintContext, 'dt'> = {id, pitch: PITCH, ramp, signal, defs: (r) => defsPrefix(material, r, PITCH), plot, tick: currentTick(), reduced, pointer};
+  const variant = lookOf(asked, material.name);
   const shaded = variant === 'shaded' ? drawn : [];
   const shadedBars = usePaint(material, shaded.map((r) => r.mark), shaded.map((r) => r.state), ctx, solidRanked);
   const look = {id, plot, ramp, signal, material: material.name};
@@ -198,7 +199,6 @@ function Ranked<T>({data, x, y, title, caption, unit = '', format, locale = 'en-
               {String(i + 1).padStart(2, '0')}
             </text>
           ))}
-          {variant === 'halftone' && material.name === 'gooey' && <MeltDefs id={id} long={plot.width} />}
           {windowed && <WindowGhost {...look} src={own} lane={lane} count={rows.length} />}
           {shadedBars}
           {drawn.map((row) => {

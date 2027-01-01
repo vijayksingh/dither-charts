@@ -7,6 +7,7 @@ import {DATA_TRAVEL, useTravel} from '../engine/travel';
 import {rampFor, type Palette} from '../material/ramp';
 import {linearScale} from '../scales';
 import {useWidth} from '../use-width';
+import {JellyArea} from './jelly';
 import {Area, f} from './looks';
 import {seriesPalettes} from './series';
 
@@ -166,7 +167,11 @@ function MultiLine<T>({data, x, y, names: called, title, caption, unit = '', for
                 )}
               {/* The dots lie behind every line, so no line is hidden by them. */}
               {reading?.runs.map((run, k) => (
-                <Area key={k} id={`${id}-${k}`} plot={plot} ramp={reading.ramp} signal={reading.ramp} material={kind} variant="halftone" points={run.points} area="" line="" base={base} step={step} active={null} selected={null} domain={vy.domain[1]} src="" other="" />
+                kind === 'gooey' ? (
+                  run.points.length > 1 && <JellyArea key={k} id={`${id}-${k}`} points={run.points} base={base} ramp={reading.ramp} touch={shown} />
+                ) : (
+                  <Area key={k} id={`${id}-${k}`} plot={plot} ramp={reading.ramp} signal={reading.ramp} material={kind} variant="halftone" points={run.points} area="" line="" base={base} step={step} active={null} selected={null} domain={vy.domain[1]} src="" other="" />
+                )
               ))}
               {at && drawn[at.line].points[at.i] && <path d={`M${f(px(at.i))} ${plot.y}V${base}`} stroke="currentColor" strokeDasharray="2 3" opacity={0.5} />}
               {stacked.map((k) => {

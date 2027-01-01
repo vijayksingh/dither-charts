@@ -5,10 +5,11 @@ import {useOnLight} from '../appearance';
 import {DURATION, EASE, MOTION} from '../engine/motion';
 import {MotionModeContext} from '../engine/motion-mode';
 import {useTravel} from '../engine/travel';
-import {gooFilter} from '../material/gooey/base';
+import {JellyLight, type Wobble} from '../material/gooey/jelly';
 import type {Ramp} from '../material/types';
 import {linearScale, logScale} from '../scales';
 import {useWidth} from '../use-width';
+import {Jelly} from './jelly';
 import {f, inkAt, Inks, mix, pitchOf, stamp} from './looks';
 
 /* ─────────────────────────────────────────────────────────
@@ -63,7 +64,7 @@ export interface IntervalChartProps<T> extends ChartProps<T>, SelectionProps<T> 
 }
 
 /** Dots about 0: `before` and `after` are px to each end of the range. */
-const Cloud = /* @__PURE__ */ memo(function Cloud({before, after, hue, material, melt}: {before: number; after: number; hue: Ramp; material: string; melt: string}) {
+const Cloud = /* @__PURE__ */ memo(function Cloud({before, after, hue, material, light, touch}: {before: number; after: number; hue: Ramp; material: string; light: string; touch: boolean}) {
   if (material === 'solid') {
     // Flat paper: the whole range, and the middle half of it.
     return (
@@ -73,10 +74,25 @@ const Cloud = /* @__PURE__ */ memo(function Cloud({before, after, hue, material,
       </>
     );
   }
+  if (material === 'gooey') {
+    // One lens: thickest where the score most likely is, and drawn to nothing at both ends of the range.
+    const shape = ({sway}: Wobble) => {
+      const edge = (s: 1 | -1) =>
+        Array.from({length: 25}, (_, i) => {
+          const x = -before + ((before + after) * i) / 24;
+          const reach = x < 0 ? before : after;
+          const z = reach > 0 ? (x / reach) * Z : 0;
+          const thick = LAYOUT.cloud / 2 * Math.exp(-0.5 * z * z) * (1 - (z / Z) ** 8) + 0.5;
+          return `${f(x)} ${f(s * thick * (1 + 0.3 * sway) + sway * 1.5 * Math.sin((Math.PI * i) / 24))}`;
+        });
+      return `M${edge(-1).join('L')}L${edge(1).reverse().join('L')}Z`;
+    };
+    return <Jelly shape={shape} touch={touch} fill={hue.body} filter={light} />;
+  }
   const p = pitchOf(material);
   const square = material === 'pixel';
   const rows = LAYOUT.cloud / p;
-  const into = {inks: new Inks(), melted: new Inks()};
+  const inks = new Inks();
   for (let row = 0; row < rows; row++) {
     const cy = (row + 0.5 - rows / 2) * p;
     const off = !square && row % 2 ? 0.5 : 0;
@@ -87,15 +103,10 @@ const Cloud = /* @__PURE__ */ memo(function Cloud({before, after, hue, material,
       const z = side > 0 ? (cx / side) * Z : cx ? 9 : 0;
       const g = Math.exp(-0.5 * (z * z + ((cy / (LAYOUT.cloud / 2)) * CLOUD.narrow * Z) ** 2));
       if (g < CLOUD.least) continue;
-      stamp(material, inkAt(hue, g), into, cx, cy, g, column + 512, row);
+      stamp(material, inkAt(hue, g), inks, cx, cy, g, column + 512, row);
     }
   }
-  return (
-    <>
-      {into.inks.nodes()}
-      {material === 'gooey' && <g filter={melt}>{into.melted.nodes()}</g>}
-    </>
-  );
+  return <>{inks.nodes()}</>;
 });
 
 function Interval<T>({data, x, y, low, high, better = 'higher', title, caption, unit = '', format, locale = 'en-GB', variant = 'cloud', yScale = 'linear', min, max, material, palette = 'tide', selectedPalette, motion: _motion, appearance, loading = false, empty = 'No data', selected: selectedProp, defaultSelected, onSelectedChange, onActiveChange, figureRef, ...dom}: IntervalChartProps<T> & {figureRef: Ref<HTMLElement>}) {
@@ -174,7 +185,12 @@ function Interval<T>({data, x, y, low, high, better = 'higher', title, caption, 
         plot: ({grid, axes, children}) => (
           <div ref={box}>
             <svg width={width} height={floor + LAYOUT.axis} aria-hidden>
-              {kind === 'gooey' && <defs>{gooFilter(`${id}-melt`, -plot.width, -24, plot.width * 2, 48)}</defs>}
+              {kind === 'gooey' && (
+                <defs>
+                  <JellyLight id={`${id}-jelly`} ramp={ramp} soft={0.5} />
+                  <JellyLight id={`${id}-jelly-picked`} ramp={signal} soft={0.5} />
+                </defs>
+              )}
               <g shapeRendering="crispEdges">
                 {vx.ticks.map((t) => (
                   <g key={t}>
@@ -206,11 +222,11 @@ function Interval<T>({data, x, y, low, high, better = 'higher', title, caption, 
                     <g transform={`translate(${f(plot.x + mid)} ${f(cy)})`}>
                       {variant === 'cloud' && to - from > 1 && (
                         <g shapeRendering={kind === 'pixel' ? 'crispEdges' : 'auto'}>
-                          <Cloud before={f(mid - from)} after={f(to - mid)} hue={hue} material={kind} melt={`url(#${id}-melt)`} />
+                          <Cloud before={f(mid - from)} after={f(to - mid)} hue={hue} material={kind} light={`url(#${id}-jelly${selected === i ? '-picked' : ''})`} touch={active === i} />
                         </g>
                       )}
                       {to - from > 1 && caps(from - mid, to - mid, variant === 'range' ? hue.rise[1] : 'var(--dc-label)')}
-                      {kind === 'gooey' ? <circle r={6} fill={hue.rise[2]} stroke="var(--page-ground, Canvas)" strokeWidth={2} /> : <rect x={-1.5} y={-10} width={3} height={20} fill="currentColor" stroke="var(--page-ground, Canvas)" strokeWidth={2} paintOrder="stroke" />}
+                      {kind === 'gooey' ? <rect x={-2.5} y={-9} width={5} height={18} rx={2.5} fill={hue.rise[2]} stroke="var(--page-ground, Canvas)" strokeWidth={1.5} /> : <rect x={-1.5} y={-10} width={3} height={20} fill="currentColor" stroke="var(--page-ground, Canvas)" strokeWidth={2} paintOrder="stroke" />}
                     </g>
                     <text x={plot.x + plot.width + LAYOUT.valueGap} y={f(cy + 3.5)} className="dc-label">
                       {say(r.value)}

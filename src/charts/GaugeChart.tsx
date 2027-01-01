@@ -3,7 +3,8 @@ import {ChartRoot, useChartId, useRamps, writer, type ChartProps} from '../chart
 import {useOnLight} from '../appearance';
 import {MotionModeContext} from '../engine/motion-mode';
 import {DATA_TRAVEL, useTravel} from '../engine/travel';
-import {gooFilter} from '../material/gooey/base';
+import {JellyLight} from '../material/gooey/jelly';
+import {Jelly} from './jelly';
 import {f, HALFTONE, inkAt, pixelSide, Inks, mix} from './looks';
 
 /* ─────────────────────────────────────────────────────────
@@ -27,6 +28,17 @@ const GAUGE = {
   near: 30,                 // px round the pointer where dots swell
 };
 const C = {x: GAUGE.width / 2, y: GAUGE.outer + 12};
+/** The arc from 0 to `to` as a tube with soft ends, both inside the value. A wobble changes its thickness. */
+function tube(to: number, sway: number) {
+  const inner = GAUGE.inner + 4 - 2 * sway;
+  const outer = GAUGE.outer - 4 + 2 * sway;
+  const round = Math.min((outer - inner) / 2, (to * GAUGE.sweep * inner) / 2);
+  // A corner's share of the sweep, at each radius.
+  const cut = (r: number) => round / r / GAUGE.sweep;
+  const p = (s: number, r: number) => at(s, r).join(' ');
+  const large = (r: number) => ((to - 2 * cut(r)) * GAUGE.sweep > Math.PI ? 1 : 0);
+  return `M${p(cut(outer), outer)}A${outer} ${outer} 0 ${large(outer)} 1 ${p(to - cut(outer), outer)}Q${p(to, outer)} ${p(to, outer - round)}L${p(to, inner + round)}Q${p(to, inner)} ${p(to - cut(inner), inner)}A${inner} ${inner} 0 ${large(inner)} 0 ${p(cut(inner), inner)}Q${p(0, inner)} ${p(0, inner + round)}L${p(0, outer - round)}Q${p(0, outer)} ${p(cut(outer), outer)}Z`;
+}
 /** What is left of the arc: ink on the page, not a dark value. */
 const REST = 'color-mix(in oklab, currentColor 22%, transparent)';
 
@@ -65,8 +77,7 @@ function Gauge({value, min = 0, max = 100, target, targetName = 'Target', title,
   const kind = material?.name ?? 'dither';
   const square = kind === 'pixel';
   const inks = new Inks();
-  const melted = new Inks();
-  if (variant === 'halftone' && kind !== 'solid') {
+  if (variant === 'halftone' && kind !== 'solid' && kind !== 'gooey') {
     const p = square ? HALFTONE.pixel : HALFTONE.pitch;
     const rings = Math.floor((GAUGE.outer - GAUGE.inner) / p);
     const middle = (GAUGE.inner + GAUGE.outer) / 2;
@@ -80,7 +91,7 @@ function Gauge({value, min = 0, max = 100, target, targetName = 'Target', title,
         const g = lit ? s / Math.max(now, 1e-6) : 0;
         const away = pointer ? Math.hypot(pointer.x - x, pointer.y - y) : GAUGE.near;
         const lift = lit ? Math.max(0, 1 - away / GAUGE.near) * 0.12 : 0;
-        const r = lit ? p * (HALFTONE.from + (HALFTONE.to - HALFTONE.from) * g ** HALFTONE.curve + lift + (kind === 'gooey' ? 0.04 : 0)) : 0.8;
+        const r = lit ? p * (HALFTONE.from + (HALFTONE.to - HALFTONE.from) * g ** HALFTONE.curve + lift) : 0.8;
         const ink = lit ? inkAt(ramp, g) : REST;
         if (square) {
           const side = lit ? pixelSide(r, c, ring) : 1;
@@ -89,7 +100,6 @@ function Gauge({value, min = 0, max = 100, target, targetName = 'Target', title,
         }
         const dot = `M${f(x - r)} ${y}a${f(r)} ${f(r)} 0 1 0 ${f(2 * r)} 0a${f(r)} ${f(r)} 0 1 0 ${f(-2 * r)} 0`;
         inks.add(ink, dot);
-        if (kind === 'gooey' && g > HALFTONE.melt) melted.add(ink, dot);
       }
     }
   }
@@ -118,11 +128,17 @@ function Gauge({value, min = 0, max = 100, target, targetName = 'Target', title,
         {now > 0.002 && <path d={arc(now, middle)} stroke={ramp.body} />}
       </g>
     );
+  } else if (kind === 'gooey') {
+    body = (
+      <g>
+        <path d={tube(1, 0)} fill={mix('currentColor', 'transparent', 92)} />
+        {now > 0.002 && <Jelly shape={(w) => tube(now, w.sway)} touch={pointer !== null} fill={`url(#${id}-fill)`} filter={`url(#${id}-jelly)`} />}
+      </g>
+    );
   } else {
     body = (
       <g shapeRendering={square ? 'crispEdges' : 'auto'}>
         {inks.nodes()}
-        {kind === 'gooey' && <g filter={`url(#${id}-melt)`}>{melted.nodes()}</g>}
       </g>
     );
   }
@@ -163,7 +179,15 @@ function Gauge({value, min = 0, max = 100, target, targetName = 'Target', title,
                 setPointer({x: (e.clientX - r.left) * k - C.x, y: (e.clientY - r.top) * k - C.y});
               }}
             >
-              {kind === 'gooey' && <defs>{gooFilter(`${id}-melt`, -GAUGE.outer - 8, -GAUGE.outer - 8, 2 * GAUGE.outer + 16, 2 * GAUGE.outer + 16)}</defs>}
+              {kind === 'gooey' && (
+                <defs>
+                  <linearGradient id={`${id}-fill`} gradientUnits="userSpaceOnUse" x1={-GAUGE.outer} x2={GAUGE.outer} y1="0" y2="0">
+                    <stop stopColor={ramp.rise[0]} />
+                    <stop offset="1" stopColor={ramp.rise[2]} />
+                  </linearGradient>
+                  <JellyLight id={`${id}-jelly`} ramp={ramp} />
+                </defs>
+              )}
               <g transform={`translate(${C.x} ${C.y})`}>
                 {body}
                 {/* The exact value, as a crisp edge across the arc. */}

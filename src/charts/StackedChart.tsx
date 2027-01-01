@@ -9,7 +9,9 @@ import {rampFor, type Palette} from '../material/ramp';
 import {texturePattern} from '../material/texture';
 import {linearScale} from '../scales';
 import {useWidth} from '../use-width';
+import {Jelly} from './jelly';
 import {f} from './looks';
+import {JellyLight} from '../material/gooey/jelly';
 import {Legend, seriesPalettes} from './series';
 
 /* ─────────────────────────────────────────────────────────
@@ -69,6 +71,16 @@ export interface StackedChartProps<T> extends Omit<ChartProps<T>, 'selectedPalet
   max?: number;
 }
 
+/** One part as jelly. The stack is held at the axis and leans as one: `low` and `high` are how far its two ends are pushed, so each part goes on where the one under it stops. */
+function slab(x: number, y: number, w: number, h: number, round: number, low: number, high: number) {
+  const r = Math.min(round, h / 2, w / 2);
+  const [t, b, m] = [y, y + h, x + (low + high) / 2];
+  const [lt, lb] = [x + high, x + low];
+  return `M${f(lt + r)} ${f(t)}H${f(lt + w - r)}Q${f(lt + w)} ${f(t)} ${f(lt + w)} ${f(t + r)}Q${f(m + w)} ${f((t + b) / 2)} ${f(lb + w)} ${f(b - r)}Q${f(lb + w)} ${f(b)} ${f(lb + w - r)} ${f(b)}H${f(lb + r)}Q${f(lb)} ${f(b)} ${f(lb)} ${f(b - r)}Q${f(m)} ${f((t + b) / 2)} ${f(lt)} ${f(t + r)}Q${f(lt)} ${f(t)} ${f(lt + r)} ${f(t)}Z`;
+}
+/** px the stack is pushed at a share of the plot's height. */
+const lean = (sway: number, up: number) => sway * 9 * up * up;
+
 function Stacked<T>({data, x, y, names: called, title, caption, unit = '', format, locale = 'en-GB', tickLabel, variant = 'stacked', height = 200, max = 0, material, palette = 'iris', palettes, motion: _motion, appearance, loading = false, empty = 'No data', series: seriesProp, defaultSeries = null, onSeriesChange, selected: selectedProp, defaultSelected, onSelectedChange, onActiveChange, figureRef, ...dom}: StackedChartProps<T> & {figureRef: Ref<HTMLElement>}) {
   const id = useChartId();
   const [onLight, look] = useOnLight(appearance);
@@ -125,7 +137,7 @@ function Stacked<T>({data, x, y, names: called, title, caption, unit = '', forma
   const ramps = hues.map((hue) => rampFor(hue, onLight));
   const name = material?.name ?? 'dither';
   const fills = ramps.map((ramp, s) => (name === 'solid' ? ramp.body : name === 'gooey' ? `url(#${id}-liquid-${s})` : `url(#${id}-texture-${s})`));
-  const round = name === 'gooey' ? 4 : 0;
+  const round = name === 'gooey' ? 7 : 0;
 
   const shown = active ?? selected;
   const at = picked === null ? -1 : y.indexOf(picked as (typeof y)[number]);
@@ -163,10 +175,13 @@ function Stacked<T>({data, x, y, names: called, title, caption, unit = '', forma
               <defs>
                 {name === 'gooey'
                   ? ramps.map((ramp, s) => (
-                      <linearGradient key={s} id={`${id}-liquid-${s}`} x2="0" y2="1">
-                        <stop stopColor={ramp.light} />
-                        <stop offset="0.7" stopColor={ramp.body} />
-                      </linearGradient>
+                      <g key={s}>
+                        <linearGradient id={`${id}-liquid-${s}`} x2="0" y2="1">
+                          <stop stopColor={ramp.light} />
+                          <stop offset="0.7" stopColor={ramp.body} />
+                        </linearGradient>
+                        <JellyLight id={`${id}-jelly-${s}`} ramp={ramp} />
+                      </g>
                     ))
                   : name !== 'solid' && ramps.map((ramp, s) => <g key={s}>{texturePattern(id, ramp, name === 'pixel' ? 4 : 2, s, TONES)}</g>)}
               </defs>
@@ -185,7 +200,13 @@ function Stacked<T>({data, x, y, names: called, title, caption, unit = '', forma
                       // The gap is cut from the top of each part, and from the side when they stand in a group.
                       const shownHeight = Math.max(0, h - (grouped ? 0 : Math.min(LAYOUT.gap, h / 2)));
                       if (shownHeight < 0.5) return null;
-                      return <rect key={key} className="dc-mark" data-dimmed={(picked !== null && picked !== key) || undefined} x={f(x0 + dx)} y={f(base - from * height - h + (h - shownHeight))} width={f(Math.max(1, w - (grouped ? 1 : 0)))} height={f(shownHeight)} rx={Math.min(round, shownHeight / 2)} shapeRendering={round ? 'auto' : undefined} fill={fills[s]} />;
+                      const [x, y_, wide_] = [x0 + dx, base - from * height - h + (h - shownHeight), Math.max(1, w - (grouped ? 1 : 0))];
+                      const part_ = {className: 'dc-mark', 'data-dimmed': (picked !== null && picked !== key) || undefined, fill: fills[s]};
+                      return name === 'gooey' ? (
+                        <Jelly key={key} {...part_} touch={active === i} filter={`url(#${id}-jelly-${s})`} shape={(j) => slab(x, y_, wide_, shownHeight, round, lean(j.sway, from), lean(j.sway, from + tall))} />
+                      ) : (
+                        <rect key={key} {...part_} x={f(x)} y={f(y_)} width={f(wide_)} height={f(shownHeight)} />
+                      );
                     })}
                     {selected === i && <rect x={x0 + (step - wide) / 2} y={base + 2} width={wide} height={3} fill={signal.rise[2]} />}
                   </g>

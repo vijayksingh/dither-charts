@@ -7,16 +7,18 @@ See them all at [dithered.dev/charts](https://dithered.dev/charts).
 ## Install
 
 ```sh
-npm install @unlocalhosted/dither-charts
+npm install dither-charts@npm:@unlocalhosted/dither-charts
 ```
+
+This installs `@unlocalhosted/dither-charts` under the short name `dither-charts`, which is what your imports say. Use the whole command.
 
 React 18 or later is the only peer dependency.
 
 ## Use
 
 ```tsx
-import { ForecastChart } from '@unlocalhosted/dither-charts';
-import '@unlocalhosted/dither-charts/styles.css';
+import { ForecastChart } from 'dither-charts';
+import 'dither-charts/styles.css';
 
 const days = [
   { date: '2026-10-12', gb: 186 },
@@ -79,7 +81,7 @@ const [day, setDay] = useState<string | null>(null);
 Children replace the chart's layout. Use the parts you want, in any order, with your own elements between them.
 
 ```tsx
-import { BarChart, ChartPlot, ChartReference, ChartTitle, ChartValue } from '@unlocalhosted/dither-charts';
+import { BarChart, ChartPlot, ChartReference, ChartTitle, ChartValue } from 'dither-charts';
 
 <BarChart data={days} x="day" y="lessons">
   <ChartTitle asChild><h3>Lessons</h3></ChartTitle>
@@ -136,7 +138,7 @@ The forecast is a random walk with drift. It learns the average daily change fro
 Dither is the default. Import a material for one kind of chart, so the others stay out of your bundle.
 
 ```tsx
-import { BarChart, pixelBars } from '@unlocalhosted/dither-charts';
+import { BarChart, pixelBars } from 'dither-charts';
 
 <BarChart data={weeks} x="week" y="lessons" title="Lessons" material={pixelBars} palette="ember" />
 ```

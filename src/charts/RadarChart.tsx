@@ -4,10 +4,11 @@ import {ChartRoot, useChartId, useRamps, useSelection, writer, type ChartProps, 
 import {useOnLight} from '../appearance';
 import {MotionModeContext} from '../engine/motion-mode';
 import {DATA_TRAVEL, useTravel} from '../engine/travel';
-import {gooFilter} from '../material/gooey/base';
+import {JellyLight, type Wobble} from '../material/gooey/jelly';
 import {angleAt, TAU} from '../material/sector';
 import type {Ramp} from '../material/types';
 import {linearScale} from '../scales';
+import {Jelly} from './jelly';
 import {blockSize, f, HALFTONE, inkAt, pixelSide, Inks, mix} from './looks';
 
 /* ─────────────────────────────────────────────────────────
@@ -48,6 +49,22 @@ type Point = readonly [number, number];
 const spoke = (i: number, count: number, r: number): Point => [f(r * Math.sin((i / count) * TAU)), f(-r * Math.cos((i / count) * TAU))];
 const outline = (points: readonly Point[]) => (points.length ? `M${points.map((p) => p.join(' ')).join('L')}Z` : '');
 
+/** The shape as jelly: corners rounded inside the points, sides that swell and sink between two spokes. */
+function jellied(points: readonly Point[], {sway}: Wobble) {
+  const n = points.length;
+  const near = 0.03; // how far along a side its corner begins
+  const along = (a: Point, b: Point, t: number) => `${f(a[0] + (b[0] - a[0]) * t)} ${f(a[1] + (b[1] - a[1]) * t)}`;
+  return points
+    .map((p, i) => {
+      const next = points[(i + 1) % n];
+      // Every other side goes the other way, so it shakes instead of growing.
+      const swell = 1 + sway * 0.09 * (i % 2 ? -1 : 1);
+      const mid: Point = [((p[0] + next[0]) / 2) * swell, ((p[1] + next[1]) / 2) * swell];
+      return `${i ? 'L' : 'M'}${along(p, next, near)}Q${f(mid[0])} ${f(mid[1])} ${along(p, next, 1 - near)}Q${next[0]} ${next[1]} ${along(next, points[(i + 2) % n], near)}`;
+    })
+    .join('') + 'Z';
+}
+
 /** How far the shape's edge is from the centre at angle `a`: where the ray meets the side between two spokes. */
 function edgeAt(points: readonly Point[], a: number) {
   const turn = (a / TAU) * points.length;
@@ -67,14 +84,11 @@ interface FillProps {
   material: string;
   active: number | null;
   selected: number | null;
-  melt: string;
 }
-const Dots = /* @__PURE__ */ memo(function Dots({points, hue, signal, material, active, selected, melt}: FillProps) {
+const Dots = /* @__PURE__ */ memo(function Dots({points, hue, signal, material, active, selected}: FillProps) {
   const square = material === 'pixel';
-  const goo = material === 'gooey';
   const p = square ? HALFTONE.pixel : HALFTONE.pitch;
   const inks = new Inks();
-  const melted = new Inks();
   const n = Math.ceil(RADAR.radius / p);
   for (let row = -n; row <= n; row++) {
     for (let column = -n; column <= n; column++) {
@@ -87,7 +101,7 @@ const Dots = /* @__PURE__ */ memo(function Dots({points, hue, signal, material, 
       const g = away / edge;
       // The dots nearest a spoke answer for it.
       const near = Math.round((a / TAU) * points.length) % points.length;
-      const r = p * (HALFTONE.from + (HALFTONE.to - HALFTONE.from) * g ** HALFTONE.curve + (near === active ? HALFTONE.swell : 0) + (goo ? 0.04 : 0));
+      const r = p * (HALFTONE.from + (HALFTONE.to - HALFTONE.from) * g ** HALFTONE.curve + (near === active ? HALFTONE.swell : 0));
       const ink = inkAt(near === selected ? signal : hue, g);
       if (square) {
         const side = pixelSide(r, column, row);
@@ -96,13 +110,11 @@ const Dots = /* @__PURE__ */ memo(function Dots({points, hue, signal, material, 
       }
       const dot = `M${f(x - r)} ${y}a${f(r)} ${f(r)} 0 1 0 ${f(2 * r)} 0a${f(r)} ${f(r)} 0 1 0 ${f(-2 * r)} 0`;
       inks.add(ink, dot);
-      if (goo && g > HALFTONE.melt) melted.add(ink, dot);
     }
   }
   return (
     <g shapeRendering={square ? 'crispEdges' : 'auto'}>
       {inks.nodes()}
-      {goo && <g filter={melt}>{melted.nodes()}</g>}
     </g>
   );
 });
@@ -163,7 +175,15 @@ function Radar<T>({data, x, y, against, againstName = 'Compared with', title, ca
           <div className="dc-radar">
             <svg viewBox={`0 0 ${RADAR.width} ${RADAR.height}`} width={RADAR.width} height={RADAR.height} aria-hidden onPointerLeave={() => point(null)}>
               <defs>
-                {kind === 'gooey' && gooFilter(`${id}-melt`, -R - 8, -R - 8, 2 * R + 16, 2 * R + 16)}
+                {kind === 'gooey' && (
+                  <>
+                    <radialGradient id={`${id}-fill`} gradientUnits="userSpaceOnUse" cx="0" cy="0" r={R}>
+                      <stop stopColor={ramp.rise[0]} />
+                      <stop offset="1" stopColor={ramp.rise[2]} />
+                    </radialGradient>
+                    <JellyLight id={`${id}-jelly`} ramp={ramp} />
+                  </>
+                )}
                 <clipPath id={`${id}-shape`}>
                   <path d={path} />
                 </clipPath>
@@ -180,10 +200,12 @@ function Radar<T>({data, x, y, against, againstName = 'Compared with', title, ca
                   </g>
                 ) : kind === 'solid' ? (
                   <path d={path} fill={mix(ramp.rise[1], 'transparent', 55)} />
+                ) : kind === 'gooey' ? (
+                  <Jelly shape={(w) => jellied(shape, w)} touch={active} fill={`url(#${id}-fill)`} filter={`url(#${id}-jelly)`} opacity={0.92} />
                 ) : (
-                  <Dots points={shape} hue={ramp} signal={signal} material={kind} active={active} selected={selected} melt={`url(#${id}-melt)`} />
+                  <Dots points={shape} hue={ramp} signal={signal} material={kind} active={active} selected={selected} />
                 )}
-                <path d={path} fill="none" stroke={ramp.rise[2]} strokeWidth={kind === 'solid' || variant === 'counted' ? 2 : 1.5} strokeLinejoin="round" />
+                {!(kind === 'gooey' && variant === 'halftone') && <path d={path} fill="none" stroke={ramp.rise[2]} strokeWidth={kind === 'solid' || variant === 'counted' ? 2 : 1.5} strokeLinejoin="round" />}
                 {against && <path d={outline(second)} fill="none" stroke="currentColor" strokeWidth={1.5} strokeDasharray="3 3" strokeLinejoin="round" />}
                 {shape.map(([px, py], i) => {
                   const on = shown === i;

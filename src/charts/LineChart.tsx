@@ -13,7 +13,7 @@ import {solidLine} from '../material/solid';
 import {REST_STATE, type Mark, type PaintContext} from '../material/types';
 import {linearScale} from '../scales';
 import {useWidth} from '../use-width';
-import {Area, lowSunrise, PlotGhost, uprightBlock, usePicture, type ChartVariant, type Picture} from './looks';
+import {Area, lookOf, lowSunrise, PlotGhost, uprightBlock, usePicture, type ChartVariant, type Picture} from './looks';
 
 /* ─────────────────────────────────────────────────────────
  * LINE CHART (demo/prototypes/line.html, owner's pick)
@@ -78,7 +78,7 @@ function useGlide(to: readonly [number, number] | null, reduced: boolean) {
   return to && at.length === 2 && shown.current ? ([at[0], at[1]] as const) : to;
 }
 
-function Line<T>({data, x, y, title, caption, unit = '', format, locale = 'en-GB', tickLabel, variant = 'halftone', picture = lowSunrise, height = 200, max = 0, material = ditherLine, palette = 'tide', selectedPalette, motion: _motion, appearance, loading = false, empty = 'No data', selected: selectedProp, defaultSelected, onSelectedChange, onActiveChange, figureRef, ...dom}: LineChartProps<T> & {figureRef: Ref<HTMLElement>}) {
+function Line<T>({data, x, y, title, caption, unit = '', format, locale = 'en-GB', tickLabel, variant: asked = 'halftone', picture = lowSunrise, height = 200, max = 0, material = ditherLine, palette = 'tide', selectedPalette, motion: _motion, appearance, loading = false, empty = 'No data', selected: selectedProp, defaultSelected, onSelectedChange, onActiveChange, figureRef, ...dom}: LineChartProps<T> & {figureRef: Ref<HTMLElement>}) {
   const id = useChartId();
   const [onLight, look_] = useOnLight(appearance);
   const reduced = useMotionMode() === 'reduced';
@@ -126,6 +126,7 @@ function Line<T>({data, x, y, title, caption, unit = '', format, locale = 'en-GB
   /** A datum's place in one run; null when it is in another. */
   const within = (run: (typeof runs)[number], i: number | null) => (i === null || i < run.from || i >= run.from + (alone(run) ? 1 : run.points.length) ? null : i - run.from);
 
+  const variant = lookOf(asked, material.name);
   const shaded = variant === 'shaded';
   const marks = (shaded ? runs : []).flatMap((run, k): Mark[] => {
     const top = Math.min(...run.points.map((p) => p[1]));
@@ -138,7 +139,7 @@ function Line<T>({data, x, y, title, caption, unit = '', format, locale = 'en-GB
   });
   // Materials draw attention within one run; a line with gaps gets it from the marker alone.
   const whole = runs.length === 1 && runs[0].from === 0;
-  const ctx: Omit<PaintContext, 'dt'> = {id, pitch: PITCH, ramp, signal, defs: (r) => defsPrefix(material, r, PITCH), plot, tick: currentTick(), reduced, pointer, cursor: whole ? {active, selected, focused} : {active: null, selected: null, focused: false}};
+  const ctx: Omit<PaintContext, 'dt'> = {id, pitch: PITCH, ramp, signal, defs: (r) => defsPrefix(material, r, PITCH), plot, tick: currentTick(), reduced, pointer: pointer ?? (!whole && active !== null && pts[active] ? {x: pts[active][0], y: pts[active][1]} : null), cursor: whole ? {active, selected, focused} : {active: null, selected: null, focused: false}};
   const painted = usePaint(material, marks, marks.map(() => REST_STATE), ctx, solidLine);
   const windowed = variant === 'window';
   const own = usePicture(windowed, onLight, picture, ramp, material.name, Math.round(plot.width), plot.height);
@@ -159,7 +160,7 @@ function Line<T>({data, x, y, title, caption, unit = '', format, locale = 'en-GB
   const marked = active !== null && values[active] !== null ? active : null;
   const glide = useGlide(marked === null ? null : pts[marked], reduced);
   const labelY = marked === null ? 0 : Math.min(...[marked - 1, marked, marked + 1].filter((i) => i >= 0 && i < pts.length).map((i) => pts[i][1])) - 10;
-  const square = (cx: number, cy: number, fill: string) => (
+  const square = (cx: number, cy: number, fill: string) => material.name === 'gooey' ? <circle cx={cx} cy={cy} r={size / 2 + 1} fill={fill} stroke="var(--page-ground, Canvas)" strokeWidth={PITCH} shapeRendering="auto" /> : (
     <>
       <rect x={Math.round(cx - size / 2) - PITCH} y={Math.round(cy - size / 2) - PITCH} width={size + 2 * PITCH} height={size + 2 * PITCH} fill="var(--page-ground, Canvas)" />
       <rect x={Math.round(cx - size / 2)} y={Math.round(cy - size / 2)} width={size} height={size} fill={fill} />

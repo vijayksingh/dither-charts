@@ -5,9 +5,10 @@ import {useOnLight} from '../appearance';
 import {MOTION, staggerOf} from '../engine/motion';
 import {MotionModeContext} from '../engine/motion-mode';
 import {useTravel} from '../engine/travel';
-import {gooFilter} from '../material/gooey/base';
+import {JellyLight, type Wobble} from '../material/gooey/jelly';
 import type {Ramp} from '../material/types';
 import {useWidth} from '../use-width';
+import {Jelly} from './jelly';
 import {f, HALFTONE, inkAt, Inks, mix, pitchOf, stamp} from './looks';
 
 /* ─────────────────────────────────────────────────────────
@@ -56,39 +57,53 @@ export interface MatrixChartProps<T> extends ChartProps<T>, Omit<SelectionProps<
   defaultSelected?: string | null;
 }
 
-const Patch = /* @__PURE__ */ memo(function Patch({width, share, hue, material, melt}: {width: number; share: number; hue: Ramp; material: string; melt: string}) {
+const Patch = /* @__PURE__ */ memo(function Patch({width, share, hue, material, light, touch}: {width: number; share: number; hue: Ramp; material: string; light: string; touch: boolean}) {
   const {patch} = LAYOUT;
   if (material === 'solid') return <rect width={width} height={patch} fill={mix(inkAt(hue, share), 'transparent', 70 - 70 * share)} />;
+  if (material === 'gooey') {
+    // A larger share is a taller, deeper body.
+    const tall = patch * (0.3 + 0.7 * share);
+    const shape = ({sway}: Wobble) => {
+      const h = tall * (1 + 0.16 * sway);
+      const inset = 1.5 * sway;
+      const [l, r, t, b] = [inset, width - inset, (patch - h) / 2, (patch + h) / 2];
+      const round = Math.min(8, h / 2);
+      return `M${f(l + round)} ${f(t)}H${f(r - round)}Q${f(r)} ${f(t)} ${f(r)} ${f(t + round)}V${f(b - round)}Q${f(r)} ${f(b)} ${f(r - round)} ${f(b)}H${f(l + round)}Q${f(l)} ${f(b)} ${f(l)} ${f(b - round)}V${f(t + round)}Q${f(l)} ${f(t)} ${f(l + round)} ${f(t)}Z`;
+    };
+    return <Jelly shape={shape} touch={touch} fill={inkAt(hue, share)} filter={light} />;
+  }
   const p = pitchOf(material);
   const square = material === 'pixel';
-  const into = {inks: new Inks(), melted: new Inks()};
+  const inks = new Inks();
   const columns = Math.floor(width / p);
   const ink = inkAt(hue, share);
   for (let row = 0; row < patch / p; row++) {
     for (let column = 0; column < columns; column++) {
       const cx = (column + (!square && row % 2 ? 1 : 0.5)) * p;
       if (cx + p * HALFTONE.to > columns * p + 1) continue;
-      stamp(material, ink, into, cx, (row + 0.5) * p, share, column, row);
+      stamp(material, ink, inks, cx, (row + 0.5) * p, share, column, row);
     }
   }
   return (
     <g shapeRendering={square ? 'crispEdges' : 'auto'}>
-      {into.inks.nodes()}
-      {material === 'gooey' && <g filter={melt}>{into.melted.nodes()}</g>}
+      {inks.nodes()}
     </g>
   );
 });
 
 /** `passed` of `of` tries, in order: filled, then hollow. */
-function Tries({width, passed, of, hue, material}: {width: number; passed: number; of: number; hue: Ramp; material: string}) {
+function Tries({width, passed, of, hue, material, light}: {width: number; passed: number; of: number; hue: Ramp; material: string; light: string}) {
   const each = Math.max(COUNTED.least, Math.floor((width + COUNTED.gap) / of) - COUNTED.gap);
+  const box = (i: number) => {
+    const on = i < passed;
+    const x = i * (each + COUNTED.gap);
+    return <rect key={i} x={on ? x : x + 0.5} y={on ? 0 : 0.5} width={on ? each : Math.max(1, each - 1)} height={on ? LAYOUT.patch : LAYOUT.patch - 1} rx={material === 'gooey' ? Math.min(5, each / 2) : 0} fill={on ? inkAt(hue, passed / of) : 'none'} stroke={on ? undefined : 'var(--dc-rule)'} />;
+  };
+  const all = Array.from({length: of}, (_, i) => i);
   return (
     <g shapeRendering={material === 'gooey' ? 'auto' : 'crispEdges'}>
-      {Array.from({length: of}, (_, i) => {
-        const on = i < passed;
-        const x = i * (each + COUNTED.gap);
-        return <rect key={i} x={on ? x : x + 0.5} y={on ? 0 : 0.5} width={on ? each : Math.max(1, each - 1)} height={on ? LAYOUT.patch : LAYOUT.patch - 1} rx={material === 'gooey' ? Math.min(4, each / 2) : 0} fill={on ? inkAt(hue, passed / of) : 'none'} stroke={on ? undefined : 'var(--dc-rule)'} />;
-      })}
+      <g filter={material === 'gooey' && passed > 0 ? light : undefined}>{all.filter((i) => i < passed).map(box)}</g>
+      {all.filter((i) => i >= passed).map(box)}
     </g>
   );
 }
@@ -196,7 +211,7 @@ function Matrix<T>({data, x, y, names: called, title, caption, unit = '', format
               </div>
             )}
             <svg width={width} height={height - head} aria-hidden>
-              {kind === 'gooey' && <defs>{gooFilter(`${id}-melt`, -8, -8, step + 16, patch + 16)}</defs>}
+              {kind === 'gooey' && <defs><JellyLight id={`${id}-jelly`} ramp={ramp} soft={0.45} /><JellyLight id={`${id}-jelly-picked`} ramp={signal} soft={0.45} /></defs>}
               {sort !== null && <rect x={left + by * step - LAYOUT.gap / 2} y={-2} width={wide + LAYOUT.gap} height={rows.length * lane} fill="currentColor" opacity={0.05} />}
               {drawn.map(([r, i]) => {
                 const place = at[channels.get(r.name)!] ?? i;
@@ -216,7 +231,7 @@ function Matrix<T>({data, x, y, names: called, title, caption, unit = '', format
                       const top_ = v !== null && v === best[c];
                       return (
                         <g key={y[c]} transform={`translate(${left + c * step} 0)`} className="dc-mark" data-dc-mark data-active={on || undefined} data-selected={selected === n || undefined} data-dimmed={(cell !== null && cell.row !== i && cell.column !== c) || undefined}>
-                          {v === null ? <path d={`M0 ${patch / 2}h${wide}`} stroke="var(--dc-rule)" strokeDasharray="2 4" /> : counted ? <Tries width={wide} passed={Math.round(v)} of={of} hue={hue} material={kind} /> : <Patch width={wide} share={shareOf(v, y[c])} hue={hue} material={kind} melt={`url(#${id}-melt)`} />}
+                          {v === null ? <path d={`M0 ${patch / 2}h${wide}`} stroke="var(--dc-rule)" strokeDasharray="2 4" /> : counted ? <Tries width={wide} passed={Math.round(v)} of={of} hue={hue} material={kind} light={`url(#${id}-jelly${selected === n ? '-picked' : ''})`} /> : <Patch width={wide} share={shareOf(v, y[c])} hue={hue} material={kind} light={`url(#${id}-jelly${selected === n ? '-picked' : ''})`} touch={on} />}
                           <text x={0} y={patch + 13} className={top_ ? 'dc-marker-value dc-best' : 'dc-label'}>
                             {v === null ? '–' : saysOf(v)}
                           </text>

@@ -2,6 +2,12 @@
 
 What changed in each version of `@unlocalhosted/dither-charts`. Changes to the icons and the website are at [dithered.dev/changelog](https://dithered.dev/changelog).
 
+## Not on npm yet
+
+- Gooey charts are jelly. Each bar, line and area is one soft body that sways when you touch it and settles in under a second. The end that shows the value stays where the value is.
+- This works in every kind of chart, and gooey no longer draws the halftone dots.
+- The README imports from `dither-charts`. The install command sets that name up, and imports with the full name go on working.
+
 ## 0.1.0 (2026-12-27)
 
 The first version has 13 SVG charts for React 18 and later.
